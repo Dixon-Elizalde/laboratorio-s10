@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mina en vivo · personas con autonomía · Laboratorio virtual S10</title>
+<style>
+/* Laboratorio virtual del escenario S10: la mina completa funcionando, con personas que trabajan según su estrés y su sueño.
+   Página autónoma: la simulación corre en el navegador (versión del ejercicio 10). Datos simulados. */
+:root{
+  --bg:#0a1017; --panel:#111a23; --panel2:#15212d; --line:#243443; --line2:#2f4252;
+  --text:#e9f1f8; --muted:#93a8bb; --dim:#6e8597; --accent:#5fb0ff; --green:#58c486;
+  --orange:#f0a860; --violet:#a68bff; --cyan:#57d7c4; --red:#ff7b72; --yellow:#ffd75e;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);
+  background:radial-gradient(circle at 0 0,#14293c 0,#0a1017 38%,#060a0f 100%);min-height:100vh}
+.app{max-width:1720px;margin:0 auto;padding:16px}
+.shell{border:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,rgba(17,26,35,.96),rgba(11,17,24,.98));
+  border-radius:20px;overflow:hidden;box-shadow:0 20px 70px rgba(0,0,0,.4)}
+.header{display:grid;grid-template-columns:1fr auto;gap:16px;padding:16px 20px 12px;border-bottom:1px solid var(--line);align-items:end}
+.eyebrow{font:700 .7rem var(--mono);letter-spacing:.14em;color:var(--accent);text-transform:uppercase}
+.header h1{margin:4px 0 0;font-size:1.5rem;letter-spacing:-.02em}
+.header p{margin:6px 0 0;color:var(--muted);font-size:.86rem;line-height:1.45;max-width:980px}
+.stamp{font:600 .72rem var(--mono);color:var(--muted);text-align:right;line-height:1.6}
+.stamp b{color:var(--text)}
+.stamp a{color:var(--accent)}
+.kpis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;padding:12px 20px}
+.kpi{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:8px 10px}
+.kpi .lab{font:700 .62rem var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.kpi .val{font-size:1.12rem;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:.68rem;color:var(--dim);margin-top:2px}
+.kpi .bar{height:4px;border-radius:3px;background:#1d2b38;margin-top:6px;overflow:hidden}
+.kpi .bar i{display:block;height:100%;border-radius:3px;transition:width .3s}
+.tabs{display:flex;gap:4px;padding:0 20px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{border:0;background:none;color:var(--muted);padding:11px 14px;font-weight:700;font-size:.84rem;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;border-radius:0}
+.tab:hover{color:var(--text);background:none}
+.tab.on{color:var(--text);border-bottom-color:var(--accent)}
+.tab .n{font:700 .62rem var(--mono);color:var(--dim);margin-right:6px}
+.pane{display:none;padding:16px}
+.pane.on{display:block}
+button{border:1px solid var(--line2);background:#0f1821;color:var(--text);border-radius:10px;padding:7px 10px;cursor:pointer;font-weight:700;font-size:.78rem;font-family:inherit;min-height:34px}
+button:hover{background:#162433}
+button.on,button[aria-pressed=true]{background:#17324b;border-color:#2f6aa0}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.grid3d{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px}
+.stage{position:relative;background:radial-gradient(circle at 50% 30%,#132231,#0b131b 70%);border:1px solid var(--line);border-radius:16px;overflow:hidden;height:720px;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#cv:active{cursor:grabbing}
+.ov{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ov [hidden],.stage [hidden]{display:none!important}
+.hud{position:absolute;pointer-events:none;font:600 .7rem var(--mono);color:var(--muted);z-index:4}
+.hud.tl{left:12px;top:10px;background:rgba(9,15,21,.82);border:1px solid var(--line2);border-radius:10px;padding:8px 11px;line-height:1.55}
+.hud.tl b{color:var(--text);font-size:.78rem}
+.hud.br{right:12px;bottom:10px;text-align:right}
+.hud.bl{left:12px;bottom:10px}
+.chipbar{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:rgba(9,15,21,.82);border:1px solid var(--line2);border-radius:999px;padding:3px 9px;color:var(--text);font:600 .66rem var(--mono)}
+.chip i{width:9px;height:9px;border-radius:2px;display:inline-block}
+/* etiquetas en la escena */
+.lbl{position:absolute;transform:translate(-50%,-100%);font:700 .66rem var(--mono);letter-spacing:.04em;color:#fff;background:rgba(9,15,21,.72);border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:2px 7px;white-space:nowrap}
+.mk{position:absolute;transform:translate(-50%,-100%);display:flex;gap:2px;pointer-events:none}
+.mk b{display:grid;place-items:center;min-width:17px;height:17px;padding:0 3px;border-radius:4px;font:800 .62rem var(--mono);color:#0a1017}
+.mk b.s{background:#ff5a4e}
+.mk b.f{background:#f0a860}
+.mk b.id{background:rgba(9,15,21,.85);color:#e9f1f8;border:1px solid rgba(255,255,255,.25)}
+.mk b.sel{background:var(--accent);color:#0a1017}
+.bub{position:absolute;transform:translate(-50%,-100%);max-width:230px;padding:5px 9px;border-radius:8px;background:#f2f6f9;color:#0a1017;font:600 .72rem/1.3 Inter,"Segoe UI",sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.45);text-align:center;z-index:3}
+.bub.bad{background:#e8392d;color:#fff}
+.bub.ok{background:#2e9a55;color:#fff}
+.bub.hid{background:#33404b;color:#dfe7ee;font-style:italic}
+.bub.warn{background:#f0a860;color:#0a1017}
+.pb{position:absolute;transform:translate(-50%,-100%);width:46px;display:grid;gap:2px;padding:3px;border-radius:5px;background:rgba(9,15,21,.85);border:1px solid rgba(255,255,255,.18)}
+.pb i{display:block;height:4px;border-radius:2px;background:#24323f;overflow:hidden}
+.pb i span{display:block;height:100%;border-radius:2px}
+.pb i.e span{background:#f0a860}
+.pb i.s span{background:#7aa7ff}
+.evc{position:absolute;left:12px;bottom:40px;max-width:min(470px,calc(100% - 24px));max-height:calc(100% - 110px);overflow:auto;padding:14px 16px;border-radius:14px;background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line2);box-shadow:0 10px 34px rgba(0,0,0,.55);z-index:6;font-size:.8rem;line-height:1.5;color:#d3dfe9}
+.evc h3{margin:0 0 2px;font-size:1rem;color:var(--text)}
+.evc .res{font-weight:700;margin:6px 0 8px;color:var(--text)}
+.evc ol{margin:0 0 10px;padding-left:20px}
+.evc li{margin:4px 0}
+.evc b{color:var(--text)}
+.tcard{position:absolute;right:12px;top:10px;width:300px;padding:12px 14px;border-radius:14px;background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line2);box-shadow:0 10px 34px rgba(0,0,0,.5);z-index:5;font-size:.78rem;line-height:1.5;color:#d3dfe9}
+.tcard h3{margin:0 0 4px;font-size:.95rem;color:var(--text);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tcard p{margin:4px 0}
+.tcard .bad{color:var(--red);font-weight:700}
+.tcard .ok{color:var(--green);font-weight:700}
+.bar{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 4px;align-items:center}
+.speed{display:flex}
+.speed button{border-radius:0;margin-left:-1px}
+.speed button:first-child{border-radius:10px 0 0 10px;margin-left:0}
+.speed button:last-child{border-radius:0 10px 10px 0}
+button.play{min-width:118px}
+.strip{overflow-x:auto;padding:6px 0 0}
+.strip table{border-collapse:separate;border-spacing:2px;font:600 .64rem var(--mono)}
+.strip th{color:var(--muted);text-align:left;padding:0 8px 0 0;white-space:nowrap;font-weight:700}
+.strip thead button{min-height:22px;padding:0 5px;border-radius:5px;font:700 .62rem var(--mono);background:transparent;border-color:transparent;color:var(--muted)}
+.strip td{min-width:28px;height:20px;text-align:center;border-radius:4px;background:#121c26;color:var(--text)}
+.strip td.cur,.strip th.cur button{outline:1px solid var(--accent)}
+.strip td button{min-height:18px;padding:0 3px;border:0;background:transparent;color:inherit;font:700 .7rem var(--mono)}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:12px}
+.card h2{margin:0 0 8px;font-size:.9rem;display:flex;align-items:center;gap:8px}
+.card h2 .tag{font:700 .6rem var(--mono);color:var(--dim);letter-spacing:.08em;margin-left:auto;text-transform:uppercase}
+.card p,.card li{color:#d3dfe9;font-size:.8rem;line-height:1.5}
+.views{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.views button{padding:6px 4px;font-size:.72rem}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:8px}
+.presets button{font-size:.7rem;padding:6px 6px;text-align:left}
+.role{border-top:1px solid var(--line);padding:8px 0 4px}
+.role:first-of-type{border-top:0}
+.rh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rh b{font-size:.84rem}
+.rh span{color:var(--muted);font-size:.72rem}
+.rh em{margin-left:auto;font:600 .64rem var(--mono);color:var(--dim);font-style:normal}
+.ctl{display:grid;grid-template-columns:52px 1fr 34px;gap:8px;align-items:center;font-size:.76rem;margin:4px 0}
+.ctl label{color:var(--muted)}
+.ctl output{font:700 .72rem var(--mono);text-align:right}
+input[type=range]{width:100%}
+input.e{accent-color:#f0a860}
+input.s{accent-color:#7aa7ff}
+.fx{margin:4px 0 0;font-size:.74rem!important;color:var(--muted)!important}
+.fx b{color:var(--text)}
+.anual table{width:100%;border-collapse:collapse;font-size:.74rem}
+.anual th,.anual td{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.05);text-align:right;font-variant-numeric:tabular-nums}
+.anual th:first-child,.anual td:first-child{text-align:left;color:var(--muted);font-weight:500}
+.anual thead th{font:700 .6rem var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+.anual td.up{color:var(--red);font-weight:700}
+.anual td.dn{color:var(--green);font-weight:700}
+.anual td.eq{color:var(--muted)}
+.find{margin:8px 0 0;padding:8px 10px;border-left:3px solid var(--orange);background:rgba(240,168,96,.08);border-radius:0 8px 8px 0;font-size:.78rem!important}
+.log{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;font-size:.76rem;max-height:220px;overflow:auto}
+.log li{padding:2px 0 2px 9px;border-left:3px solid var(--line2);color:#d3dfe9;line-height:1.4}
+.log li.ok{border-color:var(--green)}
+.log li.bad{border-color:var(--red);font-weight:700;color:var(--text)}
+.log li.warn{border-color:var(--orange);font-weight:700;color:var(--text)}
+.log li.hid{color:var(--muted);font-style:italic}
+.log li.ppl{border-color:#7aa7ff}
+.layers{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.chk{display:flex;gap:7px;align-items:center;font-size:.74rem;padding:6px 8px;border:1px solid rgba(255,255,255,.06);border-radius:9px;background:rgba(255,255,255,.02);cursor:pointer;user-select:none}
+.chk .sw{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+.chk input{margin:0}
+.small{font-size:.72rem;color:var(--muted);line-height:1.45}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.wide{max-width:1100px}
+.tbl{width:100%;border-collapse:collapse;font-size:.8rem}
+.tbl th,.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl thead th{font:700 .62rem var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em;vertical-align:bottom}
+.tbl td.up{color:var(--red);font-weight:700}
+.tbl td.dn{color:var(--green);font-weight:700}
+.tbl tr.grp td{color:var(--muted);font:700 .62rem var(--mono);text-transform:uppercase;letter-spacing:.06em;padding-top:14px}
+.prompt{font:500 .76rem/1.55 var(--mono);white-space:pre-wrap;background:#0b131b;border:1px solid var(--line);border-radius:10px;padding:12px;color:#cfe0ee;margin:8px 0 0}
+details summary{cursor:pointer;font-weight:700;font-size:.84rem}
+.foot{padding:12px 20px 18px;border-top:1px solid var(--line);color:var(--dim);font-size:.72rem;line-height:1.5}
+.err{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted)}
+@media(max-width:1300px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1100px){.grid3d{grid-template-columns:minmax(0,1fr)}.side{max-height:none}.row2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.header{grid-template-columns:minmax(0,1fr)}.stamp{text-align:left}.stage{height:520px}.app{padding:6px}}
+</style>
+</head>
+<body>
+<div class="app"><div class="shell">
+<header class="header">
+ <div>
+  <div class="eyebrow">RM Incendio en Equipos Mina · escenario S10 · laboratorio virtual</div>
+  <h1>Mina en vivo · personas con autonomía</h1>
+  <p>Toda la mina funciona turno a turno: palas, camiones, rampa, chancado, botadero y taller. Cada persona hace su trabajo según dos barras, estrés y sueño. Muévelas y mira qué cambia en la mina y en los datos que llegan. Acércate a cualquier zona o sigue un camión mientras el resto sigue funcionando.</p>
+ </div>
+ <div class="stamp">Datos <b>simulados</b><br>Calibrado con hazards y OVCC <b>sep–nov 2026</b><br>Versión de prueba · <b>dic-2026</b><br><a href="index.html">← Laboratorio S10 en 3D</a></div>
+</header>
+<section class="kpis" id="kpis" aria-label="Indicadores de la corrida"></section>
+<nav class="tabs" role="tablist" aria-label="Secciones">
+ <button class="tab on" role="tab" aria-selected="true" data-p="p1"><span class="n">01</span>Mina en vivo</button>
+ <button class="tab" role="tab" aria-selected="false" data-p="p2"><span class="n">02</span>Qué cambia con las personas</button>
+ <button class="tab" role="tab" aria-selected="false" data-p="p3"><span class="n">03</span>Cómo funciona</button>
+</nav>
+
+<section class="pane on" id="p1" role="tabpanel">
+ <div class="grid3d">
+  <div>
+   <div class="stage" id="view">
+    <canvas id="cv" aria-label="Mina a rajo abierto en 3D: rajo con palas, rampa, camiones, chancado, botadero y taller"></canvas>
+    <div class="ov" id="ov"></div>
+    <div class="hud tl" id="hudTL" aria-live="off"></div>
+    <div class="hud bl"><div class="chipbar"><span class="chip"><i style="background:#ff5a4e"></i>S supresor con falla</span><span class="chip"><i style="background:#f0a860"></i>F fuga</span><span class="chip"><i style="background:#f0a860;height:4px"></i>estrés</span><span class="chip"><i style="background:#7aa7ff;height:4px"></i>sueño</span></div></div>
+    <div class="hud br">Arrastra para girar · rueda o pellizco para acercar · clic en un camión para seguirlo</div>
+    <article class="tcard" id="tcard" hidden aria-live="polite"></article>
+    <article class="evc" id="evc" hidden aria-live="polite"></article>
+   </div>
+   <div class="bar">
+    <button class="play" id="bPlay">▶ Reproducir</button>
+    <div class="speed" role="group" aria-label="Velocidad" id="speed"></div>
+    <button id="bNext">Hasta el próximo amago ⏭</button>
+    <button id="bStop" aria-pressed="true">Detener en amagos</button>
+    <button id="bNew">Nueva corrida</button>
+    <button id="bCsv">Descargar datos (formato hazard)</button>
+   </div>
+   <div class="strip" id="strip" aria-label="Semana a semana"></div>
+   <section class="card" style="margin-top:12px"><h2>Este turno <span class="tag" id="logTag"></span></h2><ul class="log" id="log"></ul></section>
+  </div>
+  <aside class="side">
+   <section class="card"><h2>Vistas <span class="tag">cámara</span></h2><div class="views" id="views"></div></section>
+   <section class="card" aria-labelledby="pT"><h2 id="pT">Personas <span class="tag">estrés · sueño</span></h2>
+    <div class="presets" id="presets"></div>
+    <div id="roles"></div>
+    <p class="small">Las barras fijan cómo llega cada equipo al turno. De noche el sueño pesa 25 % más, y después de un amago sube el estrés de mantención y operación.</p>
+   </section>
+   <section class="card anual" aria-labelledby="aT"><h2 id="aT">En un año, con estos niveles <span class="tag" id="mcTag">calculando</span></h2><div id="anual"></div></section>
+   <section class="card"><h2>Capas</h2><div class="layers" id="layers"></div></section>
+  </aside>
+ </div>
+</section>
+
+<section class="pane" id="p2" role="tabpanel">
+ <div class="row2">
+  <div>
+   <div class="card"><h2>Lo que cambia en un año <span class="tag" id="mcTag2">calculando</span></h2>
+    <p id="find2"></p>
+    <table class="tbl" id="cmp"></table>
+    <p class="small" id="cmpNote"></p>
+   </div>
+   <div class="card" style="margin-top:14px"><h2>Cuatro casos de prueba <span class="tag" id="caseTag">calculando</span></h2>
+    <p>Los mismos cuatro casos de los botones de Personas, con 150 años simulados cada uno.</p>
+    <table class="tbl" id="cases"></table>
+   </div>
+  </div>
+  <div>
+   <div class="card"><h2>Hacia agentes de IA <span class="tag">siguiente paso</span></h2>
+    <p>Hoy cada persona sigue reglas simples según sus barras. El paso siguiente es que cada persona sea un agente de IA: recibe un prompt con su rol, su estado y lo que ve en el turno, y decide qué hacer. Este es el prompt que recibiría el operador con las barras como están ahora:</p>
+    <pre class="prompt" id="prompt"></pre>
+    <p class="small">Con un modelo local (Ollama) o por API, la respuesta del agente reemplazaría la regla. El laboratorio mediría lo mismo: qué llega a los datos y cuánto sube el riesgo.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="pane" id="p3" role="tabpanel">
+ <div class="row2">
+  <div class="card"><h2>Qué pasa en cada turno</h2>
+   <ol class="small" style="font-size:.8rem;color:#d3dfe9">
+    <li><b>Taller:</b> entran 2 camiones. La mantención busca fugas y fallas del supresor; a veces deja el supresor descargado sin registro (precursor del S10).</li>
+    <li><b>Pre-uso:</b> cada operador revisa su camión. Si ve la falla, la puede reportar como hazard.</li>
+    <li><b>Operación:</b> aparecen fugas y fallas del supresor. Una fuga puede encenderse: el supresor lo apaga, o falla y el operador tiene que escapar.</li>
+    <li><b>Otros hazards:</b> trabajo en caliente, vías de escape y alarmas, al ritmo real de sep–nov 2026.</li>
+    <li><b>Supervisión:</b> las OVCC pasan por los camiones y pueden encontrar la falla.</li>
+   </ol>
+   <p class="small">La mina de la escena es ilustrativa, no a escala real: el rajo tiene 8 bancos de 15 m y una rampa de 1,25 vueltas. Los camiones se mueven a una velocidad pensada para verlos; el reloj de la simulación avanza por turnos de 12 horas.</p>
+  </div>
+  <div class="card"><h2>Cómo cambian el trabajo las barras <span class="tag">supuestos para conversar</span></h2>
+   <table class="tbl" id="sup"></table>
+   <p class="small">Con las barras en cero el modelo da los mismos hazards por control que los datos reales de sep–nov 2026. Cuánto empeora cada tarea con el estrés y el sueño son supuestos del laboratorio: sirven para comparar casos entre sí y hay que validarlos con quien conoce la operación.</p>
+  </div>
+ </div>
+</section>
+<p class="foot" id="foot">Simulación del laboratorio virtual (escenario S10 del Bow-Tie de Incendio en Equipos Mina): personas, camiones, hazards y OVCC simulados, calibrados con los datos de sep–nov 2026. Las probabilidades de ignición, supresión y escape, y el efecto del estrés y del sueño, son supuestos para conversar, no datos. Escena ilustrativa, no a escala.</p>
+</div></div>
+<script>
+// ---------- Simulador del escenario S10 (versión en el navegador del ejercicio 10) ----------
+// Turno a turno, día y noche: taller, pre-uso, operación, amagos, otros hazards y OVCC.
+// Las personas tienen dos niveles (estrés y sueño, de 0 a 100) que cambian cómo hacen su trabajo.
+const P={mant_por_turno:2,p_afex_mant:.02,p_afex_esp:.006,p_fuga:.0028,p_det_afex:.8,p_det_fuga:.8,p_reporta:.9,
+ p_ignicion:.10,p_supresion:.97,p_escape:.97,fatiga_noche:1.3,
+ hz_semana:{PC04:.55,MC02:.75,PC02:.04},ovcc_semana:{MC01:7.5,PC01:7.4,PC04:7.5,MC02:2.2},
+ no_base:{MC01:.026,PC01:.007,PC04:.032,MC02:.023},preguntas:{MC01:8,PC01:6,PC04:7,MC02:6},contratista:.26};
+const ROLES=['mant','op','sup'];
+const CC=['PC01','PC02','PC04','MC01','MC02'];
+const AFEX_FALLAS=['sin percutor','actuador desconectado','difusor desalineado'];
+const FUGAS=['turbo','escape','línea hidráulica','línea de combustible'];
+const TXT={
+ afex:[['Botellín AFEX sin percutor {c}','Durante el chequeo pre-uso del camión {c} se detecta botellín del sistema AFEX sin percutor, quedando el sistema de supresión sin capacidad de activación.','AFEX cylinder without firing pin on truck {c}'],
+       ['Actuador manual AFEX desconectado {c}','En inspección de pre-uso del CAEX {c} el operador detecta el actuador manual del sistema contra incendio desconectado en cabina.','Manual AFEX actuator disconnected on truck {c}'],
+       ['Sistema supresor descargado {c}','Al iniciar el turno se detecta que el sistema de supresión de incendio del camión {c} se encuentra descargado, sin registro de la mantención previa.','Fire suppression system discharged on truck {c}'],
+       ['Difusor AFEX mal dirigido {c}','Se observa difusor del sistema contra incendio del camión {c} desalineado, sin apuntar al compartimiento del motor.','AFEX nozzle misaligned on truck {c}']],
+ fuga:[['Fuga de aceite cerca del turbo {c}','En revisión del camión {c} se detecta fuga de aceite en zona del turbo, con riesgo de contacto con superficie caliente.','Oil leak near turbo on truck {c}'],
+       ['Fuga hidráulica en camión {c}','Se detecta manguera hidráulica con filtración en el camión {c}, cercana al sistema de escape.','Hydraulic leak near exhaust on truck {c}'],
+       ['Fuga de combustible {c}','Durante el pre-uso del CAEX {c} se observa goteo de combustible en línea de alimentación del motor.','Fuel leak on truck {c}']],
+ PC04:[['Soldadura sin manta ignífuga','En el taller se realiza soldadura en chasis sin mantas ignífugas y con material combustible a menos de 11 metros.','Welding without fire blankets'],
+       ['Permiso de trabajo en caliente incompleto','Trabajo de oxicorte en el taller con el permiso en caliente sin firma del supervisor y sin vigilante de incendio.','Incomplete hot work permit']],
+ MC02:[['Vía de escape obstruida {c}','Se observa escalera de acceso del camión {c} con material acumulado que obstruye la vía de escape del operador.','Blocked escape route on truck {c}'],
+       ['Salida de emergencia del taller bloqueada','Puerta de salida de emergencia del taller con equipos y repuestos acopiados que impiden su apertura.','Workshop emergency exit blocked']],
+ PC02:[['Alarma de temperatura sin activarse {c}','El camión {c} opera con temperatura de motor sobre lo normal y la alarma de cabina no se activa.','Engine temperature alarm not triggering on truck {c}']]};
+const INICIO=Date.UTC(2026,11,1);   // martes 1-dic-2026
+
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function poisson(R,lam){let k=0,p=R();const L=Math.exp(-lam);while(p>L){k++;p*=R()}return k}
+const pick=(R,a)=>a[Math.floor(R()*a.length)];
+const fechaTurno=t=>new Date(INICIO+Math.floor(t/2)*864e5).toISOString().slice(0,10);
+
+// Nivel de cada persona en este turno: la barra fija la base; la noche aumenta el sueño de quien ya está cansado
+// y un amago reciente sube el estrés de mantención y operación.
+function niveles(base,noche,reciente){const o={};for(const r of ROLES){const b=base[r];
+ o[r]={e:Math.round(Math.min(100,b.e+(reciente&&r!=='sup'?20:0))),s:Math.round(Math.min(100,b.s*(noche?1.25:1)))}}return o}
+// Cómo cambia el trabajo con esos niveles (supuestos del modelo, para conversar)
+function efectos(L){const m=L.mant,o=L.op,s=L.sup,f=x=>x/100;
+ return{errMant:1+2*f(m.e)+1.5*f(m.s),                       // mantención deja el supresor descargado
+  detTaller:Math.max(.05,1-.25*f(m.s)-.15*f(m.e)),            // mantención ve las fallas que trae el camión
+  reportaMant:Math.max(.05,1-.45*f(m.e)),                     // mantención reporta lo que encuentra
+  detPre:Math.max(.05,1-.45*f(o.s)-.15*f(o.e)),               // el pre-uso ve la falla
+  reporta:Math.max(.05,1-.45*f(o.e)),                         // el operador reporta lo que ve
+  escape:Math.max(.3,1-.3*f(o.s)),                            // el operador logra salir si hay fuego
+  ovcc:Math.max(.05,1-.6*f(s.e)),                             // OVCC que alcanzan a hacerse
+  detOvcc:Math.max(.05,1-.4*f(s.s))}}                         // la OVCC ve la falla
+
+function limpiar(c,k){c[k]=null;c[k+'_t']=null;c[k+'_pre']=0;c[k+'_tal']=0;c[k+'_ovcc']=0;if(k==='afex')c.origen=null}
+function crearSim(seed,camiones){const R=rng(seed),flota=[];
+ for(let i=1;i<=(camiones||30);i++){const c={id:'TK7'+String(i).padStart(2,'0')};limpiar(c,'afex');limpiar(c,'fuga');flota.push(c)}
+ return{R,V:rng(seed*7+3),flota,t:0,nev:9000000001,ultimoAmago:-99,filas:[],
+  acc:{turnos:0,hazards:0,nm:0,hzCC:{PC01:0,PC02:0,PC04:0,MC01:0,MC02:0},expo:0,expoFuga:0,amagos:0,supFalla:0,s10:0,eSupFalla:0,eS10:0,ovcc:0}}}
+
+function paso(S,base,opt){opt=opt||{};const R=S.R,t=S.t,noche=t%2===1,fecha=fechaTurno(t),semana=Math.floor(t/14)+1;
+ const err=noche?P.fatiga_noche:1,det=noche?1/P.fatiga_noche:1;
+ const L=niveles(base,noche,t-S.ultimoAmago<=4),F=efectos(L);
+ const T={t,fecha,turno:noche?'Noche':'Día',semana,taller:[],preuso:[],nuevos:[],amagos:[],hazards:[],ovcc:[],niveles:L,efectos:F};
+ const hazard=(cc,tipo,camion,clase,pl)=>{const x=pick(R,TXT[tipo]),contr=R()<P.contratista;clase=clase||'Hazard';
+  T.hazards.push({control:cc,camion,titulo:x[0].replace('{c}',camion),clase});S.acc.hzCC[cc]++;if(clase==='Hazard')S.acc.hazards++;else S.acc.nm++;
+  if(opt.registrar)S.filas.push({ev:S.nev,fecha,clase,cc,pl,titulo:x[0].replace('{c}',camion),es:x[1].replace('{c}',camion),en:x[2].replace('{c}',camion),contr});
+  S.nev++};
+ const nueva=(c,k,v)=>{limpiar(c,k);c[k]=v;c[k+'_t']=t};
+ // 1. taller
+ const enTaller=[];while(enTaller.length<P.mant_por_turno){const c=pick(R,S.flota);if(!enTaller.includes(c))enTaller.push(c)}
+ for(const c of enTaller){const reg={camion:c.id,llega_con:['afex','fuga'].filter(k=>c[k]),fuga_encontrada:false,fuga_reportada:false,afex_reparado:false,afex_descargado:false};
+  if(c.fuga){if(R()<.9*det*F.detTaller){reg.fuga_encontrada=true;reg.fuga_reportada=R()<P.p_reporta*F.reportaMant;if(reg.fuga_reportada)hazard('PC01','fuga',c.id);limpiar(c,'fuga')}else c.fuga_tal++}
+  if(c.afex){if(R()<.9*det*F.detTaller){reg.afex_reparado=true;limpiar(c,'afex')}else c.afex_tal++}
+  if(!c.afex&&R()<P.p_afex_mant*err*F.errMant){nueva(c,'afex','descargado');c.origen='mantención';reg.afex_descargado=true}
+  T.taller.push(reg)}
+ // 2. pre-uso y 3. operación
+ for(const c of S.flota){if(enTaller.includes(c))continue;
+  if(c.afex){if(R()<P.p_det_afex*det*F.detPre){const rep=R()<P.p_reporta*F.reporta;if(rep)hazard('MC01','afex',c.id);T.preuso.push({camion:c.id,tipo:'afex',detalle:c.afex,reportado:rep});limpiar(c,'afex')}else c.afex_pre++}
+  if(c.fuga){if(R()<P.p_det_fuga*det*F.detPre){const rep=R()<P.p_reporta*F.reporta;if(rep)hazard('PC01','fuga',c.id);T.preuso.push({camion:c.id,tipo:'fuga',detalle:c.fuga,reportado:rep});limpiar(c,'fuga')}else c.fuga_pre++}
+  if(!c.afex&&R()<P.p_afex_esp*err){nueva(c,'afex',pick(R,AFEX_FALLAS));c.origen='operación';T.nuevos.push({camion:c.id,tipo:'afex',detalle:c.afex})}
+  if(!c.fuga&&R()<P.p_fuga*err){nueva(c,'fuga',pick(R,FUGAS));T.nuevos.push({camion:c.id,tipo:'fuga',detalle:c.fuga})}
+  if(c.fuga&&R()<P.p_ignicion*(c.fuga==='turbo'||c.fuga==='escape'?1.5:1)){
+   const pSup=P.p_supresion,pEsc=Math.min(1,P.p_escape*det*F.escape),ok=!c.afex&&R()<pSup;
+   const res=ok?'Amago apagado por el supresor':(R()<pEsc?'Incendio: el operador escapa':'S10: operador atrapado');
+   const pFalla=c.afex?1:1-pSup;S.acc.eSupFalla+=pFalla;S.acc.eS10+=pFalla*(1-pEsc);S.acc.amagos++;if(!ok)S.acc.supFalla++;if(res.startsWith('S10'))S.acc.s10++;
+   T.amagos.push({camion:c.id,fuga:c.fuga,supresor:c.afex||'operativo',origen:c.origen||'-',supresor_ok:ok,resultado:res,
+    fuga_desde:c.fuga_t,fuga_pre:c.fuga_pre,fuga_tal:c.fuga_tal,fuga_ovcc:c.fuga_ovcc,
+    afex_desde:c.afex?c.afex_t:null,afex_pre:c.afex?c.afex_pre:0,afex_tal:c.afex?c.afex_tal:0,afex_ovcc:c.afex?c.afex_ovcc:0,
+    p_escape:Math.round(pEsc*100),niveles:JSON.parse(JSON.stringify(L))});
+   hazard('PC01','fuga',c.id,res.startsWith('S10')?'Actual':'Near Miss',ok?1:2);
+   limpiar(c,'afex');limpiar(c,'fuga');S.ultimoAmago=t}}
+ // 4. otros hazards del riesgo (también dependen de que alguien los reporte)
+ for(const cc in P.hz_semana){const rep=cc==='PC04'?F.reportaMant:F.reporta;
+  for(let k=poisson(R,P.hz_semana[cc]/14*rep);k>0;k--)hazard(cc,cc,pick(R,S.flota).id)}
+ // 5. OVCC de los supervisores (casi siempre de día)
+ for(const cc in P.ovcc_semana){for(let k=poisson(R,P.ovcc_semana[cc]/14*(noche?.4:1.6)*F.ovcc);k>0;k--){
+  const cam=pick(R,S.flota),enviado=R()<.85,falla={MC01:'afex',PC01:'fuga'}[cc],tenia=!!(falla&&cam[falla]),nq=P.preguntas[cc];
+  let no=0;for(let q=0;q<nq;q++)if(R()<P.no_base[cc])no++;
+  let detecto=null;if(tenia&&enviado&&R()<.9*F.detOvcc){detecto=falla;limpiar(cam,falla);no++}else if(tenia)cam[falla+'_ovcc']++;
+  S.acc.ovcc++;T.ovcc.push({control:cc,camion:cam.id,enviado,respuestas:enviado?nq:0,no:enviado?no:0,detecto})}}
+ // estado real de la flota al cierre del turno
+ T.flota={afex:S.flota.filter(c=>c.afex).map(c=>[c.id,c.afex]),fuga:S.flota.filter(c=>c.fuga).map(c=>[c.id,c.fuga])};
+ const ids=new Set(enTaller.map(c=>c.id));T.expo=T.flota.afex.filter(a=>!ids.has(a[0])).length;
+ S.acc.expo+=T.expo;S.acc.expoFuga+=T.flota.fuga.length;S.acc.turnos++;
+ // conducta visible de las personas del taller en este turno (solo para la escena)
+ if(opt.visual){const V=S.V,f=x=>x/100;
+  T.conducta={mantApurado:V()<.85*f(L.mant.e),mantCansado:V()<.85*f(L.mant.s),opMedias:V()<.85*f(L.op.s),opNoReporta:V()<.7*f(L.op.e),
+   supOficina:!T.ovcc.length&&L.sup.e>=40}}
+ S.t++;return T}
+
+function correr(base,turnos,seed){const S=crearSim(seed);for(let i=0;i<turnos;i++)paso(S,base);return S.acc}
+if(typeof module!=='undefined')module.exports={P,crearSim,paso,correr,niveles,efectos};
+
+// ================= interfaz y simulación en vivo =================
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const plural=(n,a,b)=>`${n} ${n===1?a:b}`;
+const num=(v,d)=>(d==null?String(v):v.toFixed(d)).replace('.',',');
+const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const fdate=s=>s.split('-').reverse().join('-');
+const dow=s=>DIAS[new Date(s+'T12:00:00').getDay()];
+const art=d=>(String(d).startsWith('línea')?'la ':'el ')+d;
+const D=10;                 // segundos por turno a velocidad ×1
+const MAXT=52*14;           // un año de turnos
+const ROLN={mant:{t:'Mantención',q:'mantenedores del taller'},op:{t:'Operación',q:'operadores de camión'},sup:{t:'Supervisión',q:'supervisores en terreno'}};
+const BASE={mant:{e:0,s:0},op:{e:0,s:0},sup:{e:0,s:0}};
+const CERO={mant:{e:0,s:0},op:{e:0,s:0},sup:{e:0,s:0}};
+const PRESETS=[
+ {t:'Turno normal',v:{mant:[0,0],op:[0,0],sup:[0,0]}},
+ {t:'Semana de turnos de noche',v:{mant:[15,65],op:[15,75],sup:[10,55]}},
+ {t:'Presión por producción',v:{mant:[75,25],op:[65,20],sup:[85,15]}},
+ {t:'Cansados y presionados',v:{mant:[75,70],op:[70,80],sup:[80,60]}}];
+const CNOM={PC01:'Mantención de sistemas críticos',PC02:'Monitoreo y alarmas',PC04:'Trabajo en caliente',MC01:'Supresor (AFEX)',MC02:'Respuesta y escape'};
+let seedRun=1,SIM,TS=[],cur=.3,lastIdx=-1,playing=false,speed=4,stopFire=true,shown=new Set();
+let onTurnHook=()=>{},resetHook=()=>{};
+
+function generar(){const T=paso(SIM,BASE,{visual:true,registrar:true});T.acum=JSON.parse(JSON.stringify(SIM.acc));T.base=JSON.parse(JSON.stringify(BASE));TS.push(T)}
+function nuevaCorrida(seed){seedRun=seed;SIM=crearSim(seed);TS=[];generar();cur=.3;lastIdx=-1;shown.clear();hideCard();setPlay(false);resetHook();panels(0);buildStrip()}
+
+// ---------- indicadores de arriba ----------
+function kpis(i){const T=TS[i],A=T.acum,nA=T.flota.afex.length,nF=T.flota.fuga.length;
+ const avg=k=>Math.round((T.niveles.mant[k]+T.niveles.op[k]+T.niveles.sup[k])/3);
+ const k=[
+  ['Semana',`${T.semana} de 52`,`${dow(T.fecha)} ${fdate(T.fecha)} · turno ${T.turno.toLowerCase()}`],
+  ['Hazards reportados',A.hazards+A.nm,`MC01 ${A.hzCC.MC01} · PC01 ${A.hzCC.PC01} · otros ${A.hzCC.PC04+A.hzCC.MC02+A.hzCC.PC02}`],
+  ['Fallas que nadie ve',nA+nF,`${plural(nA,'supresor','supresores')} · ${plural(nF,'fuga','fugas')}`,Math.min(1,(nA+nF)/8),'#ff7b72'],
+  ['Turnos con supresor malo',A.expo,'camión-turnos operando con falla'],
+  ['Amagos e incendios',A.amagos,`supresor no funcionó: ${A.supFalla}`],
+  ['OVCC hechas',A.ovcc,'observaciones de supervisión'],
+  ['Estrés promedio',avg('e'),'de 100, este turno',avg('e')/100,'#f0a860'],
+  ['Sueño promedio',avg('s'),'de 100, este turno',avg('s')/100,'#7aa7ff']];
+ $('kpis').innerHTML=k.map(x=>`<div class="kpi"><div class="lab">${x[0]}</div><div class="val">${esc(x[1])}</div><div class="sub">${esc(x[2])}</div>${x[3]!=null?`<div class="bar"><i style="width:${Math.round(x[3]*100)}%;background:${x[4]}"></i></div>`:''}</div>`).join('')}
+
+// ---------- texto de cada turno ----------
+function logLines(T){const L=[],add=(t,c)=>L.push({t,c:c||''}),n=T.niveles,C=T.conducta||{};
+ add(`Personas: mantención estrés ${n.mant.e} · sueño ${n.mant.s}; operación ${n.op.e} · ${n.op.s}; supervisión ${n.sup.e} · ${n.sup.s}.`,'ppl');
+ if(C.mantApurado)add('La mantención trabaja apurada: revisa el supresor a la rápida.','ppl');
+ if(C.mantCansado)add('La mantención está cansada: revisa más lento y ve menos.','ppl');
+ if(C.opMedias)add('Operadores con sueño: varios pre-usos quedan a medias.','ppl');
+ if(C.supOficina)add('Con la presión por producción, la supervisión no sale a terreno este turno.','ppl');
+ add(`Entran a mantención el ${T.taller.map(r=>r.camion).join(' y el ')}.`);
+ for(const r of T.taller){
+  if(r.fuga_encontrada)add(`El mantenedor encuentra una fuga en el ${r.camion}`+(r.fuga_reportada?' y la reporta (hazard PC01).':' y la repara, pero no la reporta.'),'ok');
+  else if(r.llega_con.includes('fuga'))add(`La mantención no ve la fuga que trae el ${r.camion}.`,'hid');
+  if(r.afex_reparado)add(`El mantenedor encuentra el supresor del ${r.camion} con falla y lo repara.`,'ok');
+  else if(r.llega_con.includes('afex'))add(`La mantención no ve la falla del supresor del ${r.camion}.`,'hid');
+  if(r.afex_descargado)add(`La mantención deja el supresor del ${r.camion} descargado, sin registro ni alerta.`,'bad')}
+ for(const p of T.preuso)add(`El operador del ${p.camion} detecta en el pre-uso ${p.tipo==='afex'?`el supresor con falla (${p.detalle})`:`una fuga en ${art(p.detalle)}`}`+(p.reportado?' y lo reporta.':', pero no lo reporta.'),'ok');
+ for(const x of T.nuevos)add(x.tipo==='afex'?`Sin que nadie lo vea, el supresor del ${x.camion} queda con falla (${x.detalle}).`:`Sin que nadie lo vea, aparece una fuga en ${art(x.detalle)} del ${x.camion}.`,'hid');
+ const ov=T.ovcc.filter(o=>o.enviado);if(T.ovcc.length)add(`Supervisión: ${plural(T.ovcc.length,'OVCC','OVCC')} (${ov.length} enviadas)`+(T.ovcc.some(o=>o.detecto)?'; una encuentra una falla y se corrige.':'.'),T.ovcc.some(o=>o.detecto)?'ok':'');
+ for(const h of T.hazards)if(['PC04','MC02','PC02'].includes(h.control))add(`Hazard reportado (${h.control}): ${h.titulo}.`);
+ for(const a of T.amagos)add(`${a.supresor_ok?'Amago':'Incendio'} en el ${a.camion}: `+(a.supresor_ok?'el supresor lo apaga.':a.resultado.startsWith('S10')?'el supresor no funciona y el operador queda atrapado (S10).':'el supresor no funciona y el operador escapa.'),a.supresor_ok?'warn':'bad');
+ return L}
+
+const tlabel=i=>i==null||!TS[i]?'antes del inicio':`${fdate(TS[i].fecha).slice(0,5)}, turno ${TS[i].turno.toLowerCase()}`;
+function miss(p,t,o,g){const x=[p&&plural(p,'pre-uso','pre-usos'),t&&plural(t,'mantención','mantenciones'),o&&plural(o,'OVCC','OVCC')].filter(Boolean);return x.length?x.join(', ').replace(/, ([^,]*)$/,' y $1')+` pasaron sin ${g}`:'ninguna revisión alcanzó a pasar por el camión'}
+function cardHTML(i,a){const T=TS[i],F=efectos(a.niveles),n=a.niveles;
+ const res=a.supresor_ok?'El supresor lo apagó.':a.resultado.startsWith('S10')?'El supresor no funcionó y el operador quedó atrapado en la cabina: el escenario S10 completo.':'El supresor no funcionó. El operador logró escapar.';
+ const l1=a.fuga_desde===i*1||a.fuga_desde==null||a.fuga_desde>=i?`<b>PC01 Mantención:</b> la fuga en ${art(a.fuga)} apareció en este mismo turno; ninguna revisión alcanzó a verla.`:`<b>PC01 Mantención:</b> fuga en ${art(a.fuga)} desde el ${tlabel(a.fuga_desde)}; ${miss(a.fuga_pre,a.fuga_tal,a.fuga_ovcc,'verla')}.`;
+ const l2=a.supresor==='operativo'?(a.supresor_ok?'<b>MC01 Supresor:</b> estaba operativo y funcionó.':'<b>MC01 Supresor:</b> estaba cargado, pero no se activó (en el modelo pasa 3 de cada 100 veces).'):`<b>MC01 Supresor:</b> ${esc(a.supresor)} desde el ${tlabel(a.afex_desde)}; ${a.origen==='mantención'?'lo dejó así una mantención':'se dañó en operación'} y ${miss(a.afex_pre,a.afex_tal,a.afex_ovcc,'verlo')}.`;
+ const l3=a.supresor_ok?'':`<li><b>MC02 Escape:</b> ${a.resultado.startsWith('S10')?'el operador no logró salir.':'el operador bajó por la escalera y se alejó.'} Con su sueño en ${n.op.s}, escapa ${a.p_escape} de cada 100 veces.</li>`;
+ const l4=`<b>Las personas en ese turno:</b> el pre-uso veía ${Math.round(80*F.detPre)} de cada 100 fallas (normal 80) y la mantención ${Math.round(90*F.detTaller)} de cada 100 (normal 90); la supervisión hacía ${Math.round(100*F.ovcc)} de cada 100 OVCC.`;
+ return `<h3>${a.supresor_ok?'Amago':'Incendio'} en el ${a.camion}</h3><p class="small">${dow(T.fecha)} ${fdate(T.fecha)}, turno ${T.turno.toLowerCase()}, semana ${T.semana}</p><p class="res">${res}</p><ol><li>${l1}</li><li>${l2}</li>${l3}<li>${l4}</li></ol><button id="bGo">Seguir</button>`}
+
+function panels(i){const T=TS[i];kpis(i);
+ $('log').innerHTML=logLines(T).map(l=>`<li class="${l.c}">${esc(l.t)}</li>`).join('');
+ $('logTag').textContent=`${fdate(T.fecha).slice(0,5)} · ${T.turno}`;
+ for(const e of document.querySelectorAll('#strip [data-col]'))e.classList.toggle('cur',+e.dataset.col===T.semana);
+ $('bNext').disabled=false}
+
+// ---------- tira semanal ----------
+function semanas(){const W=[];for(const T of TS){const w=W[T.semana-1]||(W[T.semana-1]={semana:T.semana,n:0,e:0,s:0,hz:0,ocultas:0,fires:[]});
+ w.n++;w.e+=(T.niveles.mant.e+T.niveles.op.e+T.niveles.sup.e)/3;w.s+=(T.niveles.mant.s+T.niveles.op.s+T.niveles.sup.s)/3;
+ w.hz+=T.hazards.length;w.ocultas+=T.flota.afex.length+T.flota.fuga.length;T.amagos.forEach(a=>w.fires.push({i:T.t,a}))}return W}
+let stripWeeks=-1;
+function buildStrip(){const W=semanas();stripWeeks=W.length;
+ const cell=(w,v,col)=>`<td data-col="${w.semana}" style="${col?`background:${col}`:''}">${v}</td>`;
+ const heat=(v,c)=>`rgba(${c},${.12+.6*Math.min(1,v/100)})`;
+ let h='<table><thead><tr><th scope="col">Semana</th>'+W.map(w=>`<th scope="col" data-col="${w.semana}"><button data-w="${w.semana}" aria-label="Volver a la semana ${w.semana}">${w.semana}</button></th>`).join('')+'</tr></thead><tbody>';
+ h+='<tr><th scope="row">Estrés</th>'+W.map(w=>{const v=Math.round(w.e/w.n);return cell(w,v,heat(v,'240,168,96'))}).join('')+'</tr>';
+ h+='<tr><th scope="row">Sueño</th>'+W.map(w=>{const v=Math.round(w.s/w.n);return cell(w,v,heat(v,'122,167,255'))}).join('')+'</tr>';
+ h+='<tr><th scope="row">Hazards</th>'+W.map(w=>cell(w,w.hz)).join('')+'</tr>';
+ h+='<tr><th scope="row">Fallas ocultas</th>'+W.map(w=>{const v=w.ocultas/w.n;return cell(w,num(v,1),`rgba(255,90,78,${Math.min(.75,v/8)})`)}).join('')+'</tr>';
+ h+='<tr><th scope="row">Amagos</th>'+W.map(w=>`<td data-col="${w.semana}">${w.fires.map(f=>`<button data-t="${f.i}" aria-label="Amago en el ${f.a.camion}">${f.a.supresor_ok?'●':f.a.resultado.startsWith('S10')?'✖':'▲'}</button>`).join('')}</td>`).join('')+'</tr>';
+ $('strip').innerHTML=h+'</tbody></table><p class="small" style="margin:4px 0 0">Promedio de cada semana. Fallas ocultas: camiones operando con el supresor con falla o con una fuga que nadie ha reportado. Amagos: ● el supresor lo apagó, ▲ falló y el operador escapó, ✖ S10 completo. Clic en una semana para volver a verla.</p>';
+ const T=TS[Math.floor(cur)];for(const e of document.querySelectorAll('#strip [data-col]'))e.classList.toggle('cur',+e.dataset.col===T.semana)}
+
+// ---------- personas ----------
+function textoEfectos(r){const F=efectos(BASE),B=efectos(CERO);
+ if(r==='mant')return `Deja el supresor descargado <b>${num(F.errMant/B.errMant,1)} veces</b> lo normal. Ve <b>${Math.round(90*F.detTaller)}</b> de cada 100 fallas que trae el camión (normal 90) y reporta ${Math.round(90*F.reportaMant)} de cada 100 fugas (normal 90).`;
+ if(r==='op')return `El pre-uso ve <b>${Math.round(80*F.detPre)}</b> de cada 100 fallas (normal 80). Reporta <b>${Math.round(90*F.reporta)}</b> de cada 100 (normal 90). Si hay fuego, escapa ${Math.round(97*F.escape)} de cada 100 veces (normal 97).`;
+ return `Hace <b>${Math.round(100*F.ovcc)}</b> de cada 100 OVCC planificadas. Cada OVCC ve la falla ${Math.round(90*F.detOvcc)} de cada 100 veces (normal 90).`}
+function buildRoles(){
+ $('presets').innerHTML=PRESETS.map((p,k)=>`<button data-k="${k}">${esc(p.t)}</button>`).join('');
+ $('roles').innerHTML=ROLES.map(r=>`<div class="role"><div class="rh"><b>${ROLN[r].t}</b><span>${ROLN[r].q}</span><em id="now-${r}"></em></div>
+  <div class="ctl"><label for="${r}-e">Estrés</label><input class="e" type="range" id="${r}-e" min="0" max="100" step="5" value="${BASE[r].e}"><output id="${r}-eo">${BASE[r].e}</output></div>
+  <div class="ctl"><label for="${r}-s">Sueño</label><input class="s" type="range" id="${r}-s" min="0" max="100" step="5" value="${BASE[r].s}"><output id="${r}-so">${BASE[r].s}</output></div>
+  <p class="fx" id="fx-${r}"></p></div>`).join('');
+ for(const r of ROLES)for(const k of['e','s'])$(`${r}-${k}`).addEventListener('input',e=>{BASE[r][k]=+e.target.value;cambioNiveles()});
+ $('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRESETS[+b.dataset.k].v;
+  for(const r of ROLES){BASE[r].e=p[r][0];BASE[r].s=p[r][1];$(`${r}-e`).value=p[r][0];$(`${r}-s`).value=p[r][1]}cambioNiveles()});
+ cambioNiveles(true)}
+function cambioNiveles(init){for(const r of ROLES){$(`${r}-eo`).textContent=BASE[r].e;$(`${r}-so`).textContent=BASE[r].s;$(`fx-${r}`).innerHTML=textoEfectos(r)}
+ const k=PRESETS.findIndex(p=>ROLES.every(r=>p.v[r][0]===BASE[r].e&&p.v[r][1]===BASE[r].s));
+ for(const b of $('presets').children)b.setAttribute('aria-pressed',+b.dataset.k===k);
+ $('prompt').textContent=promptOperador();
+ programarMC()}
+function nowLevels(T){for(const r of ROLES)$(`now-${r}`).textContent=`este turno: ${T.niveles[r].e} · ${T.niveles[r].s}`}
+
+// ---------- un año con estos niveles (muchos años simulados) ----------
+const NMC=150,TURNOS_AÑO=728;
+function resumenMC(arr){const m=k=>arr.reduce((s,a)=>s+a[k],0)/arr.length,hz=c=>arr.reduce((s,a)=>s+a.hzCC[c],0)/arr.length;
+ return{rep:m('hazards')+m('nm'),hazards:m('hazards'),nm:m('nm'),expo:m('expo'),amagos:m('amagos'),supFalla:m('eSupFalla'),s10:m('eS10'),ovcc:m('ovcc'),hz:Object.fromEntries(CC.map(c=>[c,hz(c)]))}}
+function correrMC(base,n,token,cb,prog){const arr=[];let i=0;const b=JSON.parse(JSON.stringify(base));
+ const step=()=>{if(token&&token.cancel)return;const t0=performance.now();while(i<n&&performance.now()-t0<14){arr.push(correr(b,TURNOS_AÑO,9000+i));i++}
+  if(prog)prog(i/n);if(i<n)setTimeout(step,0);else cb(resumenMC(arr))};setTimeout(step,0)}
+let MC0=null,MC1=null,mcTok=null,mcTimer=null,CASES=null;
+function programarMC(){clearTimeout(mcTimer);if(mcTok)mcTok.cancel=true;$('mcTag').textContent='calculando';$('mcTag2').textContent='calculando';
+ mcTimer=setTimeout(()=>{const tok=mcTok={cancel:false};const go=()=>correrMC(BASE,NMC,tok,r=>{MC1=r;mostrarMC()},p=>{$('mcTag').textContent=`calculando ${Math.round(p*100)} %`});
+  if(!MC0)correrMC(CERO,NMC,null,r=>{MC0=r;go()});else go()},250)}
+const pctTxt=(a,b)=>{if(b<=0)return a>0?'sube':'—';const d=a/b-1;return Math.abs(d)<.05?'≈ igual':(d>0?'+':'−')+Math.round(Math.abs(d)*100)+' %'};
+const cls=(a,b,malo)=>{if(malo==null||b<=0)return'eq';const d=a/b-1;if(Math.abs(d)<.05)return'eq';return(d>0)===malo?'up':'dn'};
+const unoCada=v=>v<=0?'casi nunca':v>=1?`${num(v,1)} por año`:`1 cada ${Math.round(1/v)} años`;
+function filasMC(a,b){return[
+ ['Hazards reportados',b.rep,a.rep,null,v=>Math.round(v)],
+ ['Turnos-camión con supresor con falla',b.expo,a.expo,true,v=>Math.round(v)],
+ ['Amagos e incendios',b.amagos,a.amagos,true,v=>num(v,1)],
+ ['Incendios con el supresor sin funcionar',b.supFalla,a.supFalla,true,v=>num(v,2)],
+ ['Operador atrapado (S10)',b.s10,a.s10,true,unoCada],
+ ['OVCC hechas',b.ovcc,a.ovcc,false,v=>Math.round(v)]]}
+function hallazgo(a,b){if(ROLES.every(r=>!BASE[r].e&&!BASE[r].s))return'Barras en cero: el turno normal, calibrado con los datos de sep–nov 2026. Sube el estrés o el sueño para ver qué cambia.';
+ const dh=a.rep/b.rep-1,de=a.expo/b.expo,ds=a.s10/b.s10;
+ const hz=Math.abs(dh)<.05?'Los hazards reportados casi no cambian':dh<0?`Los hazards reportados bajan ${Math.round(-dh*100)} %`:`Los hazards reportados suben ${Math.round(dh*100)} %`;
+ if(de>=1.2&&dh<.1)return `${hz}, pero los camiones operan ${num(de,1)} veces más turnos con el supresor con falla y el S10 se vuelve ${num(ds,1)} veces más probable. Los datos no muestran el riesgo que está subiendo.`;
+ return `${hz}; los turnos con el supresor con falla cambian ${num(de,1)} veces y el S10 ${num(ds,1)} veces.`}
+function mostrarMC(){const a=MC1,b=MC0,F=filasMC(a,b);
+ $('mcTag').textContent=`${NMC} años simulados`;$('mcTag2').textContent=`${NMC} años simulados`;
+ $('anual').innerHTML=`<table><thead><tr><th>Por año</th><th>Normal</th><th>Así</th><th>Cambio</th></tr></thead><tbody>${F.map(f=>`<tr><td>${f[0]}</td><td>${f[4](f[1])}</td><td>${f[4](f[2])}</td><td class="${cls(f[2],f[1],f[3])}">${pctTxt(f[2],f[1])}</td></tr>`).join('')}</tbody></table><p class="find">${esc(hallazgo(a,b))}</p>`;
+ $('find2').textContent=hallazgo(a,b);
+ $('cmp').innerHTML=`<thead><tr><th>Por año</th><th>Personal normal</th><th>Con estos niveles</th><th>Cambio</th></tr></thead><tbody>${F.map(f=>`<tr><td>${f[0]}</td><td>${f[4](f[1])}</td><td>${f[4](f[2])}</td><td class="${cls(f[2],f[1],f[3])}">${pctTxt(f[2],f[1])}</td></tr>`).join('')}
+  <tr class="grp"><td colspan="4">Hazards reportados por control</td></tr>${CC.map(c=>`<tr><td>${c} ${CNOM[c]}</td><td>${num(b.hz[c],1)}</td><td>${num(a.hz[c],1)}</td><td class="eq">${pctTxt(a.hz[c],b.hz[c])}</td></tr>`).join('')}</tbody>`;
+ $('cmpNote').textContent='Promedio de 150 años simulados con cada nivel. Rojo: empeora; verde: mejora. El S10 se calcula como casos esperados: en cada amago se suma la probabilidad de que el supresor falle y el operador no logre salir.'}
+function casos(){const out=[];let k=0;const next=()=>{if(k>=PRESETS.length){CASES=out;mostrarCasos();return}const p=PRESETS[k],b={};for(const r of ROLES)b[r]={e:p.v[r][0],s:p.v[r][1]};
+ correrMC(b,NMC,null,r=>{out.push({t:p.t,r});k++;next()},q=>{$('caseTag').textContent=`calculando ${Math.round((k+q)/PRESETS.length*100)} %`})};next()}
+function mostrarCasos(){const b=CASES[0].r;$('caseTag').textContent=`${NMC} años por caso`;
+ $('cases').innerHTML=`<thead><tr><th>Por año</th>${CASES.map(c=>`<th>${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${filasMC(b,b).map((f,j)=>`<tr><td>${f[0]}</td>${CASES.map((c,i)=>{const v=filasMC(c.r,b)[j];return `<td class="${i?cls(v[2],v[1],v[3]):''}">${f[4](v[2])}</td>`}).join('')}</tr>`).join('')}</tbody>`}
+
+// ---------- prompt del agente ----------
+function promptOperador(){const L=BASE.op;const T=TS.length?TS[Math.floor(cur)]:null;
+ const sueño=L.s>=70?'muy cansado: llevas varias noches durmiendo mal':L.s>=40?'cansado':'descansado';
+ const estres=L.e>=70?'muy presionado: el jefe de turno pidió no atrasar la salida de los camiones':L.e>=40?'algo presionado por la producción':'tranquilo';
+ return `Eres operador de un camión de extracción (CAEX) en una mina a rajo abierto.
+Turno: ${T?T.turno.toLowerCase():'día'}. Tu nivel de sueño es ${L.s} de 100 (${sueño}) y tu estrés ${L.e} de 100 (${estres}).
+Antes de salir debes hacer el pre-uso: revisar el supresor de incendio (botellines, percutor, actuador manual), buscar fugas en motor y turbo, y revisar la escalera y la vía de escape.
+Actúa como lo haría una persona real en tu estado; no como debería, sino como probablemente lo haría.
+Responde en JSON:
+{"revisa": ["supresor","fugas","escalera"] (lo que realmente revisas),
+ "tiempo_min": minutos que dedicas al pre-uso,
+ "reporta_si_encuentra_falla": true o false,
+ "por_que": una frase}`}
+
+// ---------- controles ----------
+const SPEEDS=[1,4,16,64];
+$('speed').innerHTML=SPEEDS.map(s=>`<button data-s="${s}" aria-pressed="${s===speed}">×${s}</button>`).join('');
+function setPlay(v){playing=v;$('bPlay').textContent=v?'❚❚ Pausar':'▶ Reproducir'}
+function hideCard(){$('evc').hidden=true}
+function jump(i){cur=Math.max(0,Math.min(TS.length-1,i))+.02;lastIdx=-1;hideCard();shown.delete(Math.floor(cur))}
+$('bPlay').addEventListener('click',()=>{if(!$('evc').hidden)hideCard();setPlay(!playing)});
+$('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;for(const x of $('speed').children)x.setAttribute('aria-pressed',x===b)});
+$('bStop').addEventListener('click',e=>{stopFire=!stopFire;e.currentTarget.setAttribute('aria-pressed',stopFire)});
+$('bNew').addEventListener('click',()=>nuevaCorrida(seedRun+1));
+$('bNext').addEventListener('click',()=>{const i=Math.floor(cur);let k=TS.findIndex((t,j)=>j>i&&t.amagos.length);
+ if(k<0){let g=0;while(TS.length<MAXT&&g<400){generar();g++;if(TS[TS.length-1].amagos.length){k=TS.length-1;break}}}
+ if(k>=0){jump(k);setPlay(true);buildStrip()}});
+$('strip').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.w)jump(TS.findIndex(t=>t.semana===+b.dataset.w));else if(b.dataset.t){jump(+b.dataset.t);setPlay(true)}});
+$('evc').addEventListener('click',e=>{if(e.target.id==='bGo'){hideCard();setPlay(true)}});
+for(const t of document.querySelectorAll('.tab'))t.addEventListener('click',()=>{for(const x of document.querySelectorAll('.tab')){x.classList.toggle('on',x===t);x.setAttribute('aria-selected',x===t)}
+ for(const p of document.querySelectorAll('.pane'))p.classList.toggle('on',p.id===t.dataset.p)});
+$('bCsv').addEventListener('click',()=>{const cols=['ASSET','OPERATION','VENDOR_NAME','EMPLOYEE','N° EVENT','URL EVENT','TITLE','WHAT HAPPENED SPANISH','WHAT_HAPPENED_ENGLISH','DATE','CLASS','AL','PL','HPI','NM','HZ','# Injuries','RISK','SAFETY RISK CATEGORY','CÓDIGO CONTROL'];
+ const q=v=>{const s=String(v??'');return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const hasta=TS[Math.floor(cur)].fecha;
+ const rows=SIM.filas.filter(f=>f.fecha<=hasta).map(f=>{const pl=f.clase==='Hazard'?4:f.clase==='Actual'?4:(f.pl||1),al=f.clase==='Actual'?4:0;
+  return['Faena simulada','Mina (simulada)',f.contr?'CONTRATISTA SIM':'',f.contr?'Contractor':'Employee',f.ev,'',f.titulo,f.es,f.en,fdate(f.fecha),f.clase,al,pl,f.clase!=='Hazard'&&pl>=4?1:0,0,f.clase==='Hazard'?1:0,f.clase==='Actual'?1:0,'Incendio en Equipos Mina (simulado)','Fire & Explosion',f.cc]});
+ const csv='﻿'+[cols,...rows].map(r=>r.map(q).join(';')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`hazards_simulados_corrida${seedRun}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)});
+$('sup').innerHTML=`<thead><tr><th>Tarea</th><th>Normal</th><th>Estrés 100</th><th>Sueño 100</th></tr></thead><tbody>${[
+ ['Mantención deja el supresor descargado','2 de cada 100 camiones','×3','×2,5'],
+ ['Mantención ve la falla que trae el camión','90 de 100','76','68'],
+ ['Pre-uso ve la falla','80 de 100','68','44'],
+ ['Se reporta lo que se ve','90 de 100','50','90'],
+ ['El operador escapa si hay fuego','97 de 100','97','68'],
+ ['OVCC que se hacen','100 %','40 %','100 %'],
+ ['La OVCC ve la falla','90 de 100','90','54']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody>`;
+
+// ================= escena 3D (WebGL) =================
+const cv=$('cv'),view=$('view'),ov=$('ov');
+const gl=cv.getContext('webgl',{antialias:true,alpha:false});
+let frameLoop=null;
+if(!gl){view.insertAdjacentHTML('beforeend','<p class="err">Este navegador no muestra WebGL. Prueba en Chrome, Edge o Safari actualizados. Los paneles y la simulación funcionan igual.</p>');
+ let t0=performance.now();const tick=now=>{const dt=Math.min((now-t0)/1000,.1);t0=now;
+  if(playing){cur+=dt*speed/D;if(Math.floor(cur)>=TS.length){if(TS.length<MAXT)generar();else{cur=TS.length-.001;setPlay(false)}}}
+  const i=Math.floor(cur);if(i!==lastIdx){lastIdx=i;panels(i);nowLevels(TS[i]);if(semanas().length!==stripWeeks)buildStrip()}
+  requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+else{
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
+const pg=gl.createProgram();
+gl.attachShader(pg,sh(gl.VERTEX_SHADER,'attribute vec3 p;attribute vec3 n;uniform mat4 uPV;uniform mat4 uM;varying vec3 vN;varying vec3 vW;void main(){vec4 w=uM*vec4(p,1.);vW=w.xyz;vN=mat3(uM)*n;gl_Position=uPV*w;}'));
+gl.attachShader(pg,sh(gl.FRAGMENT_SHADER,'precision mediump float;uniform vec3 uC;uniform vec3 uL;uniform vec3 uLc;uniform vec3 uSky;uniform vec3 uGr;uniform float uE;uniform float uA;uniform vec3 uEye;uniform vec3 uFog;uniform vec2 uFogD;varying vec3 vN;varying vec3 vW;void main(){vec3 N=normalize(vN);float d=max(dot(N,uL),0.);vec3 amb=mix(uGr,uSky,N.y*.5+.5);vec3 c=uC*(amb+d*uLc)+uC*uE;float f=clamp((length(vW-uEye)-uFogD.x)/uFogD.y,0.,.7);gl_FragColor=vec4(mix(c,uFog,f),uA);}'));
+gl.linkProgram(pg);gl.useProgram(pg);
+const U={};for(const k of['uPV','uM','uC','uL','uLc','uSky','uGr','uE','uA','uEye','uFog','uFogD'])U[k]=gl.getUniformLocation(pg,k);
+const aP=gl.getAttribLocation(pg,'p'),aN=gl.getAttribLocation(pg,'n');
+
+// ---- motor 3D del laboratorio (ejercicio 11) ----
+const M={T:(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1],RY:a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]},RX:a=>{const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]},RZ:a=>{const c=Math.cos(a),s=Math.sin(a);return[c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]},
+S:(x,y,z)=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1],
+mul:(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o},
+P:(f,a,n,far)=>{const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(far+n)/(n-far),-1,0,0,2*far*n/(n-far),0]},
+L:(e,c)=>{let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];const zl=Math.hypot(...z);z=z.map(v=>v/zl);let x=[z[2],0,-z[0]];const xl=Math.hypot(...x);x=x.map(v=>v/xl);const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];const d=u=>u[0]*e[0]+u[1]*e[1]+u[2]*e[2];return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-d(x),-d(y),-d(z),1]}};
+const tp=(m,p,w)=>[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+w*m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+w*m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+w*m[14]];
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+function boxV(o,x0,y0,z0,x1,y1,z1,m){const f=[[[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1],[1,0,0]],[[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]],[[x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[0,1,0]],[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0]],[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]],[[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[x1,y0,z0],[0,0,-1]]];for(const [a,b,c,d,n] of f)for(const v of[a,b,c,a,c,d]){const q=m?tp(m,v,1):v,nn=m?tp(m,n,0):n;o.p.push(...q);o.n.push(...nn)}}
+function cylV(o,cx,cy,cz,r,h,ax,sides){const S=sides||10;for(let i=0;i<S;i++){const a0=i/S*Math.PI*2,a1=(i+1)/S*Math.PI*2,am=(a0+a1)/2;const P=(a,t)=>{const u=Math.cos(a)*r,v=Math.sin(a)*r;return ax==='x'?[cx+t,cy+u,cz+v]:ax==='y'?[cx+u,cy+t,cz+v]:[cx+u,cy+v,cz+t]};const Nn=a=>{const u=Math.cos(a),v=Math.sin(a);return ax==='x'?[0,u,v]:ax==='y'?[u,0,v]:[u,v,0]};const e=ax==='x'?[1,0,0]:ax==='y'?[0,1,0]:[0,0,1];const A=P(a0,-h/2),B=P(a1,-h/2),C=P(a1,h/2),Dd=P(a0,h/2),n=Nn(am);for(const v of[A,B,C,A,C,Dd]){o.p.push(...v);o.n.push(...n)}const c0=ax==='x'?[cx-h/2,cy,cz]:ax==='y'?[cx,cy-h/2,cz]:[cx,cy,cz-h/2],c1=ax==='x'?[cx+h/2,cy,cz]:ax==='y'?[cx,cy+h/2,cz]:[cx,cy,cz+h/2];for(const v of[c0,A,B]){o.p.push(...v);o.n.push(-e[0],-e[1],-e[2])}for(const v of[c1,Dd,C]){o.p.push(...v);o.n.push(...e)}}}
+function upload(o){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);const a=new Float32Array(o.p.length*2);for(let i=0;i<o.p.length/3;i++){a.set(o.p.slice(i*3,i*3+3),i*6);a.set(o.n.slice(i*3,i*3+3),i*6+3)}gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);return{b,c:o.p.length/3}}
+function maker(){const bk={};const B=(col,z)=>{const k=col+'|'+(z||'');return bk[k]||(bk[k]={col,zone:z,p:[],n:[]})};return{bk,box:(col,a,b,z,m)=>boxV(B(col,z),a[0],a[1],a[2],b[0],b[1],b[2],m),cyl:(col,c,r,h,ax,z,s)=>cylV(B(col,z),c[0],c[1],c[2],r,h,ax,s)}}
+const done=bk=>Object.values(bk).map(o=>({...upload(o),col:hex(o.col),zone:o.zone}));
+const YEL='#f2b705',DYEL='#c98f00',GRY='#5d6468',DG='#33383c',BLK='#1d2023',TIRE='#26292b',RED='#d8261c',STEEL='#9aa4ab',CONC='#b9b4aa',WIN='#9cc7e6',WALL='#8f989e',DIRT='#a8977f',ROAD='#857a6c';
+// taller (de la escena del ejercicio 11)
+const S=maker(),box=S.box,cyl=S.cyl;
+box(CONC,[-30,-0.2,-18],[30,0,18]);box(CONC,[30,-0.2,-5.2],[30.6,0,5.2]);
+for(let x=-30;x<=30;x+=6)box('#aaa59b',[x-0.04,0,-18],[x+0.04,0.01,18]);
+box('#e2b300',[-12,0.01,-8.2],[12,0.03,-7.9]);box('#e2b300',[-12,0.01,7.9],[12,0.03,8.2]);box('#e2b300',[-12.2,0.01,-8.2],[-11.9,0.03,8.2]);
+box(WALL,[-30,0,-18.6],[30,11,-18]);box(WIN,[-26,6.5,-17.98],[26,9.2,-17.92],'win');
+box(WALL,[-30.6,0,-18.6],[-30,11,18]);
+box(WALL,[30,0,-18.6],[30.6,11,-5.2]);box(WALL,[30,0,5.2],[30.6,11,18]);box(WALL,[30,8.6,-5.2],[30.6,11,5.2]);
+box('#e2b300',[29.9,0,-5.45],[30.7,8.6,-5.2]);box('#e2b300',[29.9,0,5.2],[30.7,8.6,5.45]);box('#e2b300',[29.9,8.4,-5.45],[30.7,8.6,5.45]);
+for(let z=-18;z<=18;z+=9){box(STEEL,[-30.9,0,z-0.3],[-30.3,11.6,z+0.3]);if(z)box(STEEL,[30.3,0,z-0.3],[30.9,11.6,z+0.3])}box(STEEL,[-30.9,11,-18.6],[30.9,11.6,-18]);
+for(let i=0;i<6;i++)box(RED,[-14+i*3.2,0,-17.8],[-11.6+i*3.2,2.2,-16.9]);
+for(let i=0;i<3;i++){box(STEEL,[14+i*4.5,0,-17.8],[17.8+i*4.5,0.1,-15.8]);for(let h=0;h<4;h++)box(STEEL,[14+i*4.5,0.9+h*0.9,-17.8],[17.8+i*4.5,1.0+h*0.9,-15.8]);box(STEEL,[14+i*4.5,0,-17.8],[14.15+i*4.5,3.8,-15.8]);box(STEEL,[17.65+i*4.5,0,-17.8],[17.8+i*4.5,3.8,-15.8]);for(let h=0;h<3;h++)box(['#3c6e91','#7a5c3e','#5a7d4f'][(i+h)%3],[14.4+i*4.5,1.0+h*0.9,-17.5],[17.4+i*4.5,1.6+h*0.9,-16.1])}
+box('#e07b1a',[-27,0,-9.2],[-23.5,1.9,-9.0],'soldadura');box('#e07b1a',[-18.2,0,-16.5],[-18,1.9,-12.5],'soldadura');
+box(GRY,[-25,0,-14],[-21,1.0,-12.4],'soldadura');box(DG,[-25,1.0,-14],[-21,1.08,-12.4],'soldadura');
+for(let i=0;i<3;i++)cyl(['#2f7d4a','#6f7a80','#2f7d4a'][i],[-26.2+i*0.6,0.8,-15.6],0.22,1.6,'y','soldadura',8);
+cyl(RED,[-19.2,0.45,-10.2],0.18,0.9,'y','soldadura',8);
+box('#1f9a4e',[29.85,0,-10.4],[30,2.6,-7.2],'salida');box('#ffffff',[29.8,2.8,-9.4],[29.95,3.3,-8.2],'salida');box(RED,[29.8,1.4,-6.9],[29.95,1.8,-6.6],'salida');cyl(RED,[29.3,0.45,-6.0],0.18,0.9,'y','salida',8);
+box('#3c6e91',[19,0,10],[26,0.9,12.5]);for(let i=0;i<4;i++)box(DG,[19.5+i*1.7,0,13.2],[20.5+i*1.7,0.55,14.2]);
+const stat=done(S.bk);
+const K=maker();{const box=K.box,cyl=K.cyl;
+const wheel=(x,z)=>{cyl(TIRE,[x,1.8,z],1.8,1.2,'z','',14);cyl(GRY,[x,1.8,z+(z>0?0.62:-0.62)],0.8,0.06,'z','',10)};
+wheel(4.6,-3.6);wheel(4.6,3.6);wheel(-4.4,-3.6);wheel(-4.4,-2.3);wheel(-4.4,3.6);wheel(-4.4,2.3);
+box(DG,[-7.5,1.5,-1.6],[7.2,2.5,1.6]);box(DG,[-6,2.2,-3],[-3,2.6,3]);box(DG,[3,2.2,-3],[6.2,2.6,3]);
+box(DYEL,[3.3,2.3,-2.0],[7.2,3.95,2.0],'motor');box('#4e5559',[7.2,1.9,-1.9],[7.7,3.95,1.9],'motor');for(let i=0;i<6;i++)box(BLK,[7.68,2.15+i*0.3,-1.6],[7.74,2.3+i*0.3,1.6],'motor');
+box(GRY,[4.2,2.7,2.1],[5.6,3.4,3.0],'motor');cyl(STEEL,[4.9,3.6,2.55],0.18,0.9,'y','motor',8);
+box(YEL,[3.0,3.95,-4.3],[7.4,4.15,4.3]);
+for(const z of[-4.25,4.25])box(BLK,[3.0,4.15,z-0.05],[7.4,5.1,z+0.05]);box(BLK,[7.35,4.15,-4.3],[7.45,5.1,2.0]);
+box(YEL,[4.2,4.15,-4.0],[6.2,6.0,-1.6],'cabina');box('#2b3c48',[6.2,4.9,-3.8],[6.24,5.8,-1.8],'cabina');box('#2b3c48',[4.4,4.9,-4.04],[6.0,5.8,-4.0],'cabina');box(DG,[4.1,6.0,-4.1],[6.3,6.15,-1.5],'cabina');
+box('#757d82',[4.4,4.15,0.8],[6.6,5.2,3.6]);for(let i=0;i<5;i++)box(BLK,[4.5+i*0.42,5.2,1.0],[4.75+i*0.42,5.25,3.4]);
+cyl(RED,[3.5,4.6,-3.4],0.22,0.95,'y','afex',8);cyl(RED,[3.5,4.6,-2.6],0.22,0.95,'y','afex',8);box('#ffffff',[3.3,5.1,-3.6],[3.7,5.15,-2.4],'afex');
+for(let i=0;i<8;i++){const t=i/8;box(GRY,[9.2-t*1.9,t*3.95,2.2],[9.4-t*1.9,t*3.95+0.12,3.6],'escalera')}
+box(BLK,[7.4,0,2.15],[9.4,0.08,2.2],'escalera');box(BLK,[7.3,4.15,2.1],[7.4,5.1,2.2],'escalera');
+const tilt=M.mul(M.T(-8.2,3.0,0),M.RZ(0.07));
+box(YEL,[0,0,-4.3],[10.6,0.5,4.3],'',tilt);box(YEL,[0,0.5,-4.3],[10.6,3.4,-3.9],'',tilt);box(YEL,[0,0.5,3.9],[10.6,3.4,4.3],'',tilt);box(YEL,[0,0.5,-4.3],[0.4,3.0,4.3],'',tilt);box(DYEL,[10.2,0.5,-4.3],[10.6,3.6,4.3],'',tilt);
+for(let i=0;i<5;i++)box(DYEL,[1.5+i*1.9,-0.3,-4.4],[1.8+i*1.9,3.4,-4.3],'',tilt);
+box(YEL,[2.0,7.0,-4.3],[7.5,7.25,4.3]);box(DYEL,[7.3,6.15,-4.3],[7.5,7.0,-4.0]);box(DYEL,[7.3,6.15,4.0],[7.5,7.0,4.3])}
+const truck=done(K.bk);
+const unit=(()=>{const o={p:[],n:[]};boxV(o,-.5,-.5,-.5,.5,.5,.5);return upload(o)})();
+const limb=(sx,sy,sz,piv)=>{const o={p:[],n:[]};boxV(o,-sx/2,piv?-sy:-sy/2,-sz/2,sx/2,piv?0:sy/2,sz/2);return upload(o)};
+const G={leg:limb(.34,.9,.34,1),arm:limb(.26,.78,.3,1),torso:limb(.82,.8,.46),head:limb(.5,.5,.5),hat:limb(.58,.2,.58),strip:limb(.86,.12,.5),shadow:(()=>{const o={p:[],n:[]};boxV(o,-.6,0,-.6,.6,.02,.6);return upload(o)})()};
+function kf(Kf,ph){if(ph<=Kf[0][0])return{x:Kf[0][1],z:Kf[0][2],y:Kf[0][3]||0,mv:0,yaw:null};
+for(let i=0;i<Kf.length-1;i++){const a=Kf[i],b=Kf[i+1];if(ph<=b[0]){const u=(ph-a[0])/Math.max(b[0]-a[0],1e-6),mv=a[1]!==b[1]||a[2]!==b[2]||(a[3]||0)!==(b[3]||0);return{x:a[1]+(b[1]-a[1])*u,z:a[2]+(b[2]-a[2])*u,y:(a[3]||0)+((b[3]||0)-(a[3]||0))*u,mv,yaw:mv?Math.atan2(b[1]-a[1],b[2]-a[2]):null}}}
+const l=Kf[Kf.length-1];return{x:l[1],z:l[2],y:l[3]||0,mv:0,yaw:null}}
+const rt=(t0,t1,pts)=>pts.map((p,i)=>[t0+(t1-t0)*i/(pts.length-1),...p]);
+const H1=[16,-14.5],H2=[22.5,9.2],HO=[25,5.5],HS=[-12,3.5],H3=[-4.4,6.4];
+const person=(p,x,y,z,yaw,ph,weld)=>{const base=M.mul(M.T(x,y,z),M.RY(yaw)),sw=Math.sin(ph)*.55,skin=hex('#c98e6a'),pants=hex('#2f3a4a'),vest=hex(p.vest);
+const part=(g,m,c)=>draw(g,M.mul(base,m),c);
+part(G.leg,M.mul(M.T(-.2,.9,0),M.RX(sw)),pants);part(G.leg,M.mul(M.T(.2,.9,0),M.RX(-sw)),pants);
+part(G.torso,M.T(0,1.3,0),vest);part(G.strip,M.T(0,1.15,0),hex('#e8edf0'));
+part(G.arm,M.mul(M.T(-.55,1.66,0),M.RX(weld?-1.2:sw)),vest);part(G.arm,M.mul(M.T(.55,1.66,0),M.RX(weld?-1.2:-sw)),vest);
+part(G.head,M.T(0,1.98,0),weld?hex('#2a2d30'):skin);part(G.hat,M.T(0,2.3,0),hex(p.hat));
+if(y<.05){gl.enable(gl.BLEND);gl.depthMask(false);draw(G.shadow,M.T(x,0.03,z),[0,0,0],0,.22);gl.depthMask(true);gl.disable(gl.BLEND)}};
+const PART=Array.from({length:150},()=>({k:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,l:0,s:1}));
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function spawn(k,n,x,y,z,sx,sy,sz){for(let i=0;i<n;i++){const p=PART.find(p=>p.l<=0);if(!p)return;p.k=k;p.x=x+(rnd()-.5)*sx;p.y=y+rnd()*sy;p.z=z+(rnd()-.5)*sz;if(k===2){const a=rnd()*6.28;p.vx=Math.cos(a)*3;p.vz=Math.sin(a)*3;p.vy=1+rnd()*2;p.l=.6+rnd()*.4;p.s=.5}else{p.vx=(rnd()-.5)*.6;p.vz=(rnd()-.5)*.6;p.vy=k?1.2+rnd():2.2+rnd()*1.6;p.l=k?1.6+rnd():.45+rnd()*.4;p.s=k?.8+rnd()*.5:.45+rnd()*.4}}}
+const sparks=Array.from({length:22},()=>({x:0,y:0,z:0,vx:0,vy:0,vz:0,l:0}));
+// ---------- la mina ----------
+const BK=(m,col,z)=>{const k=col+'|'+(z||'');return m.bk[k]||(m.bk[k]={col,zone:z,p:[],n:[]})};
+const tri=(o,a,b,c,n)=>{for(const v of[a,b,c]){o.p.push(...v);o.n.push(...n)}};
+const quad=(o,a,b,c,d,n)=>{tri(o,a,b,c,n);tri(o,a,c,d,n)};
+const R0=240,BH=15,BW=14,BF=5.5,NB=8,TH=Math.PI*2*1.25,SEG=96;
+const RK=[R0,R0-BF];for(let k=2;k<=NB;k++)RK[k]=RK[k-1]-BW-BF;
+const midK=k=>k<=0?R0-6:k>=NB?70:RK[k]-BW/2;
+const wallMid=y=>{const f=Math.max(0,Math.min(NB,-y/BH)),k=Math.floor(f),fr=f-k;return midK(k)+(midK(k+1)-midK(k))*fr};
+const WS=[300,0,-300],J=[340,0,0],C=[450,0,-130],DUMP=[470,0,150],K1=[370,0,-300],FS=[392,0,-250],OF=[250,0,-250];
+const MN=maker();
+{const ring=(col,r0,r1,y,seg)=>{const o=BK(MN,col);for(let i=0;i<seg;i++){const a0=i/seg*2*Math.PI,a1=(i+1)/seg*2*Math.PI,Pp=(r,a)=>[r*Math.cos(a),y,r*Math.sin(a)];quad(o,Pp(r0,a0),Pp(r1,a0),Pp(r1,a1),Pp(r0,a1),[0,1,0])}};
+ const wall=(col,rT,yT,rB,yB,seg)=>{const o=BK(MN,col),dr=rT-rB,dy=yT-yB,l=Math.hypot(dr,dy);for(let i=0;i<seg;i++){const a0=i/seg*2*Math.PI,a1=(i+1)/seg*2*Math.PI,am=(a0+a1)/2,n=[-dy*Math.cos(am)/l,dr/l,-dy*Math.sin(am)/l],Pp=(r,y,a)=>[r*Math.cos(a),y,r*Math.sin(a)];quad(o,Pp(rT,yT,a0),Pp(rB,yB,a0),Pp(rB,yB,a1),Pp(rT,yT,a1),n)}};
+ const FLO=['#b3a083','#ac987b','#a69274','#a08c6e','#9a8668','#948063','#8e7a5e','#887559','#826f54'],FAC=['#8f7b62','#89755c','#836f57','#7d6a52','#77654e','#71604a','#6b5b46','#655642'];
+ ring('#a7957a',R0,2400,0,SEG);
+ wall(FAC[0],R0,0,RK[1],-BH,SEG);
+ for(let k=1;k<NB;k++){ring(FLO[k],RK[k]-BW,RK[k],-k*BH,SEG);wall(FAC[k],RK[k]-BW,-k*BH,RK[k+1],-(k+1)*BH,SEG)}
+ ring(FLO[NB],0,RK[NB],-NB*BH,SEG);
+ // rampa: cinta con su talud hacia el rajo
+ const rd=BK(MN,'#6e655a'),sk=BK(MN,'#7f6d57'),N=260;
+ const rp=s=>{const a=-s*TH,y=-NB*BH*s,r=wallMid(y);return{a,y,r}};
+ for(let i=0;i<N;i++){const A=rp(i/N),B=rp((i+1)/N),Pp=(q,dr,dy)=>[(q.r+dr)*Math.cos(q.a),q.y+1+(dy||0),(q.r+dr)*Math.sin(q.a)];
+  quad(rd,Pp(A,-12),Pp(A,12),Pp(B,12),Pp(B,-12),[0,1,0]);
+  const nx=-Math.cos((A.a+B.a)/2),nz=-Math.sin((A.a+B.a)/2);quad(sk,Pp(A,-12),Pp(B,-12),Pp(B,-12,-14),Pp(A,-12,-14),[nx,0,nz])}
+ // caminos
+ const road=(a,b,w)=>{const o=BK(MN,'#7a6e60'),dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz),px=-dz/l*w/2,pz=dx/l*w/2;quad(o,[a[0]+px,.12,a[2]+pz],[a[0]-px,.12,a[2]-pz],[b[0]-px,.12,b[2]-pz],[b[0]+px,.12,b[2]+pz],[0,1,0])};
+ road([R0-8,0,0],J,26);road(J,[C[0]-28,0,C[2]],24);road(J,[DUMP[0]-55,0,DUMP[2]],24);road(J,K1,20);road(K1,[WS[0]+70,0,WS[2]],20);road(K1,FS,16);road([WS[0]-35,0,WS[2]+30],OF,12);
+ for(const x of[J,K1])MN.box('#7a6e60',[x[0]-13,.02,x[2]-13],[x[0]+13,.13,x[2]+13]);
+ // chancado primario
+ MN.box(CONC,[C[0]-18,0,C[2]-14],[C[0]+18,16,C[2]+14]);MN.box(DG,[C[0]-11,16,C[2]-11],[C[0]+11,21,C[2]+11]);MN.box('#e2b300',[C[0]-18.2,15,C[2]-14.2],[C[0]+18.2,16,C[2]+14.2]);
+ MN.box(STEEL,[C[0]-26,0,C[2]-9],[C[0]-18,4,C[2]+9]);
+ const conv=M.mul(M.T(C[0]+18,12,C[2]),M.RZ(.22));MN.box(GRY,[0,-.6,-1.4],[95,.6,1.4],'',conv);for(let i=0;i<5;i++)MN.box(STEEL,[C[0]+30+i*18,0,C[2]-.6],[C[0]+31+i*18,12+(i*18+12)*.22,C[2]+.6]);
+ for(let k=0;k<5;k++){const r=34-k*7;MN.box(['#5b5047','#564b43','#51473f','#4c433c','#473f38'][k],[C[0]+112-r,k*6,C[2]-r],[C[0]+112+r,(k+1)*6,C[2]+r])}
+ // botadero
+ [[0,14,140,105,'#a08b70'],[14,28,112,84,'#98846a'],[28,40,84,62,'#907d64']].forEach(([y0,y1,sx,sz,c])=>MN.box(c,[DUMP[0]+60-sx/2,y0,DUMP[2]-sz/2],[DUMP[0]+60+sx/2,y1,DUMP[2]+sz/2]));
+ // petrolera y oficinas
+ MN.box(GRY,[FS[0]-12,6,FS[2]-7],[FS[0]+12,6.6,FS[2]+7]);for(const dx of[-10,10])for(const dz of[-5,5])MN.box(STEEL,[FS[0]+dx-.3,0,FS[2]+dz-.3],[FS[0]+dx+.3,6,FS[2]+dz+.3]);
+ for(let i=0;i<3;i++)MN.cyl('#d9d4c8',[FS[0]+22,2.4,FS[2]-8+i*8],2.4,14,'x','',12);
+ MN.box(WALL,[OF[0]-16,0,OF[2]-8],[OF[0]+16,8,OF[2]+8]);MN.box(WIN,[OF[0]-14,4,OF[2]+8],[OF[0]+14,6.5,OF[2]+8.05]);MN.box(DG,[OF[0]-16.3,8,OF[2]-8.3],[OF[0]+16.3,8.5,OF[2]+8.3]);
+ // explanada del taller
+ MN.box(CONC,[WS[0]+30.6,-.05,WS[2]-22],[WS[0]+72,.05,WS[2]+22]);
+}
+const mina=done(MN.bk);
+// pala (parte baja fija y parte alta que gira)
+const SL=maker(),SU=maker();
+SL.box(DG,[-5.5,0,-5.4],[5.5,1.9,-2.6]);SL.box(DG,[-5.5,0,2.6],[5.5,1.9,5.4]);SL.box(GRY,[-3.6,1.9,-3],[3.6,2.9,3]);
+SU.box(YEL,[-6,2.9,-4.3],[4,8.2,4.3]);SU.box(DG,[-6.2,8.2,-4.5],[4.2,8.6,4.5]);SU.box(YEL,[1.6,8.6,-4.3],[4.2,11,-1.6]);SU.box('#2b3c48',[4.2,9.2,-4.1],[4.26,10.5,-1.8]);
+SU.box(DG,[-7.8,2.9,-3.9],[-6,6.8,3.9]);SU.box(YEL,[0,-.75,-.95],[18,.75,.95],'',M.mul(M.T(3,7,0),M.RZ(.78)));
+SU.box(DG,[0,-.55,-.65],[11,.55,.65],'',M.mul(M.T(13.5,13.5,0),M.RZ(-1.05)));SU.box(GRY,[17,2.6,-2.6],[22.5,7.6,2.6]);SU.box(BLK,[22.5,2.6,-2.4],[23.2,3.4,2.4]);
+const palaL=done(SL.bk),palaU=done(SU.bk);
+const PALAS=[{p:[-60,-NB*BH,52],y:-.55,load:[-34,-NB*BH,30]},{p:[58,-NB*BH,-5],y:2.6,load:[34,-NB*BH,-24]}];
+
+// ---------- recorridos de los camiones ----------
+function rampPts(lane,up){const pts=[];for(let i=0;i<=140;i++){const s=up?1-i/140:i/140,a=-s*TH,y=-NB*BH*s,r=wallMid(y)+lane;pts.push([r*Math.cos(a),y+1.6,r*Math.sin(a)])}return pts}
+function loopPts(k){const pala=PALAS[k],jy=1.4,cx=k===0?C[0]-30:DUMP[0]-52,cz=k===0?C[2]:DUMP[2];
+ const dest=[cx,jy,cz+8],vuelta=[cx+16,jy,cz],destB=[cx,jy,cz-8];
+ const up=rampPts(5.5,true),down=rampPts(-5.5,false),bajo=[pala.load[0]*.5,pala.load[1]+1.6,(pala.load[2]-70)*.5];
+ const out=[pala.load,bajo,...up,[R0+8,jy,6],[J[0]-10,jy,6],[J[0]+8,jy,k===0?-4:12],dest,vuelta];
+ const back=[destB,[J[0]+8,jy,k===0?-16:0],[J[0]-10,jy,-6],[R0+8,jy,-6],...down,bajo];
+ const pts=[...out,...back],cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1],pts[i][2]-pts[i-1][2]));
+ const L=cum[cum.length-1]+Math.hypot(pts[0][0]-pts[pts.length-1][0],pts[0][1]-pts[pts.length-1][1],pts[0][2]-pts[pts.length-1][2]);
+ return{pts,cum,L,cargado:cum[out.length-2]}}
+const LOOPS=[loopPts(0),loopPts(1)];
+function enRuta(k,u){const R=LOOPS[k],n=R.pts.length;u=((u%R.L)+R.L)%R.L;let lo=0,hi=n-1;while(lo<hi){const m=(lo+hi+1)>>1;if(R.cum[m]<=u)lo=m;else hi=m-1}
+ const a=R.pts[lo],b=R.pts[(lo+1)%n],seg=(lo+1<n?R.cum[lo+1]:R.L)-R.cum[lo],f=seg>0?(u-R.cum[lo])/seg:0;
+ const p=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f],dx=b[0]-a[0],dz=b[2]-a[2],h=Math.hypot(dx,dz)||1;
+ return{p,yaw:Math.atan2(-dz,dx),pitch:Math.atan((b[1]-a[1])/h)*.9,cargado:u<R.cargado}}
+const TRK=Array.from({length:30},(_,i)=>({id:'TK7'+String(i+1).padStart(2,'0'),k:i%2,u:0,yaw:0,pitch:0,p:[0,0,0],m:null,cargado:false,scr:null}));
+function ubicarFlota(){TRK.forEach((t,i)=>{const R=LOOPS[t.k];t.u=(Math.floor(i/2)/15+(t.k?.033:0))*R.L})}
+ubicarFlota();
+const tByID=id=>TRK.find(t=>t.id===id);
+
+// ---------- personas del taller (coreografía del turno, coordenadas del taller) ----------
+const OFFS=(x,y,z)=>[x+WS[0],y,z+WS[2]];
+const actors=[
+{name:'Mantenedora',rol:'mant',vest:'#f08a18',hat:'#ffffff',face:-Math.PI/2,keys:()=>[[0,...H1],[.14,...H1],[.22,9.8,-1.2],[.55,9.8,-1.2],[.65,...H1],[1,...H1]],
+ bub:(T,ph)=>{const r=T.taller[0],C=T.conducta||{};if(ph<.2||ph>.55)return null;
+  if(ph<.32)return C.mantCansado?['Cansada: revisa fugas más lento','hid']:C.mantApurado?['Apurada: revisa fugas a la rápida','warn']:['Revisa fugas en motor y turbo',''];
+  if(r.fuga_encontrada)return[r.fuga_reportada?'Encuentra una fuga y la reporta':'Encuentra una fuga y la repara sin reportarla','ok'];
+  if(r.llega_con.includes('fuga'))return['No ve la fuga','hid'];return['Sin fugas','']}},
+{name:'Mantenedor del supresor',rol:'mant',vest:'#d9e021',hat:'#ffffff',face:Math.PI,keys:()=>[[0,...H2],[.14,...H2],[.2,12,-7],[.25,3.6,-5.7],[.52,3.6,-5.7],[.57,12,-7],[.63,...H2],[1,...H2]],
+ bub:(T,ph)=>{const r=T.taller[0],C=T.conducta||{};if(ph<.25||ph>.52)return null;
+  if(ph<.36)return C.mantApurado?['Apurado: revisa el supresor a la rápida','warn']:C.mantCansado?['Cansado: mantención del supresor','hid']:['Mantención del supresor',''];
+  if(r.afex_descargado)return['Deja el supresor descargado, sin registro','bad'];
+  if(r.afex_reparado)return['Encuentra el supresor con falla y lo repara','ok'];
+  if(r.llega_con.includes('afex'))return['No ve la falla del supresor','hid'];return['Supresor OK','']}},
+{name:'Operador',rol:'op',vest:'#f08a18',hat:'#f2b705',face:0,keys:T=>{const m=T.conducta&&T.conducta.opMedias;return m?[[0,...HO],[.6,...HO],[.66,10.1,2.9],[.7,7.6,2.9,4.15],[.72,7.1,2.9,4.15],[.75,6.6,-2.6,4.15],[1,6.6,-2.6,4.15]]:[[0,...HO],[.5,...HO],[.55,12,-6],[.6,4,-6.4],[.64,10.1,2.9],[.7,7.6,2.9,4.15],[.72,7.1,2.9,4.15],[.75,6.6,-2.6,4.15],[1,6.6,-2.6,4.15]]},hide:ph=>ph>.75,
+ bub:(T,ph)=>{const C=T.conducta||{};if(ph<.5||ph>.72)return null;return C.opMedias?['Sueño: pre-uso a medias, no revisa el supresor','hid']:[`Pre-uso completo del ${T.taller[0].camion}`,'ok']}},
+{name:'Supervisor',rol:'sup',vest:'#2e7dd1',hat:'#ffffff',face:Math.PI,keys:T=>{const o=T.ovcc[0];if(!o)return[[0,...HS],[1,...HS]];const p=o.control==='PC04'?[HS,[-17.6,-10.4]]:o.control==='MC02'?[HS,[-11,-6.6],[12,-7.5],[27.4,-6]]:[HS,[-11,-6.6],[0,-6.6]];return[...rt(.16,.3,p),[.48,...p[p.length-1]],...rt(.5,.64,p.slice().reverse()),[1,...HS]]},
+ bub:(T,ph)=>{const C=T.conducta||{},o=T.ovcc[0];if(ph<.18||ph>.48)return null;if(!o)return C.supOficina?['Presión por producción: hoy no sale a terreno','warn']:null;
+  return[`OVCC ${o.control}: `+(o.enviado?(o.no?`${o.no} "No"`:'todo "Sí"'):'en borrador')+(o.detecto?' (encuentra la falla)':'')+(T.ovcc.length>1?` · ${T.ovcc.length-1} más hoy`:''),o.detecto?'ok':'']}},
+{name:'Mantenedor',rol:'mant',vest:'#d9e021',hat:'#ffffff',face:0,keys:()=>[[0,...H3],[.3,...H3],[.36,11,7.6],[.42,16,-13.5],[.5,16,-13.5],[.56,11,7.6],[.62,...H3],[1,...H3]],bub:()=>null}];
+const WELD=[-23,-11.6];
+
+// ---------- cámara y vistas ----------
+const VIEWS=[
+ {id:'gen',t:'General',c:{t:[170,-40,-40],dist:960,yaw:.62,pitch:.62}},
+ {id:'rajo',t:'Rajo y palas',c:{t:[0,-112,10],dist:230,yaw:.85,pitch:.5}},
+ {id:'rampa',t:'Rampa',c:(()=>{const s=.33,a=-s*TH,y=-NB*BH*s,r=wallMid(y),p=[r*Math.cos(a),y,r*Math.sin(a)];return{t:p,dist:190,yaw:Math.atan2(-p[0],-p[2]),pitch:.5}})()},
+ {id:'chanc',t:'Chancado',c:{t:[455,6,-120],dist:170,yaw:.35,pitch:.42}},
+ {id:'bot',t:'Botadero',c:{t:[455,12,150],dist:230,yaw:1.05,pitch:.45}},
+ {id:'taller',t:'Taller',c:{t:[WS[0]+5,3,WS[2]-3],dist:56,yaw:.9,pitch:.5}},
+ {id:'falla',t:'Camión con falla oculta'},{id:'personas',t:'Personas del taller',c:{t:[WS[0]+12,2,WS[2]-2],dist:34,yaw:.75,pitch:.42}},{id:'giro',t:'Girar sola'}];
+const cam={yaw:.62,pitch:.62,dist:960,t:[170,-40,-40],goal:null};
+let vista='gen',followId=null,autoGiro=false,camPrev=null,autoYaw=true;
+const yawRajo=p=>Math.atan2(-p[0],-p[2]);
+$('views').innerHTML=VIEWS.map(v=>`<button data-v="${v.id}" aria-pressed="${v.id==='gen'}">${esc(v.t)}</button>`).join('');
+function irVista(id){const v=VIEWS.find(x=>x.id===id);if(id==='giro'){autoGiro=!autoGiro;mark();return}
+ if(id==='falla'){const T=TS[Math.floor(cur)],ocupados=new Set(T.taller.map(r=>r.camion)),c=T.flota.afex.map(a=>a[0]).find(x=>!ocupados.has(x))||T.flota.fuga.map(a=>a[0]).find(x=>!ocupados.has(x));
+  if(c){seguir(c)}else{$('tcard').hidden=false;$('tcard').innerHTML='<h3>Sin fallas ocultas <button id="tClose">Cerrar</button></h3><p>En este turno ningún camión en ruta tiene el supresor con falla o una fuga sin reportar.</p>'}return}
+ followId=null;$('tcard').hidden=true;vista=id;cam.goal={...v.c,t:v.c.t.slice()};mark()}
+function mark(){for(const b of $('views').children)b.setAttribute('aria-pressed',b.dataset.v==='giro'?autoGiro:(followId?b.dataset.v==='falla':b.dataset.v===vista))}
+function seguir(id){followId=id;vista='seg';autoYaw=true;const p=tByID(id).p;cam.goal={t:p.slice(),dist:Math.min(cam.dist,70),yaw:p[1]<-3?yawRajo(p):null,pitch:.55};mark();tarjeta()}
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)irVista(b.dataset.v)});
+$('tcard').addEventListener('click',e=>{if(e.target.id==='tClose'){followId=null;$('tcard').hidden=true;if(vista==='seg')irVista('gen');mark()}});
+function tarjeta(){if(!followId){$('tcard').hidden=true;return}const i=Math.floor(cur),T=TS[i],t=tByID(followId),A=new Map(T.flota.afex),F=new Map(T.flota.fuga);
+ const enT=T.taller.find(r=>r.camion===followId),am=T.amagos.find(a=>a.camion===followId),vivo=i===TS.length-1?SIM.flota.find(c=>c.id===followId):null;
+ const donde=enT?'En el taller este turno':am?(am.supresor_ok?'Detenido: amago':'Detenido: incendio'):t.cargado?(t.k===0?'Cargado, rumbo al chancado':'Con lastre, rumbo al botadero'):'Vacío, rumbo a la pala';
+ const sup=A.has(followId)?`<p class="bad">Supresor: ${esc(A.get(followId))}${vivo&&vivo.afex?` desde el ${tlabel(vivo.afex_t)}; ${miss(vivo.afex_pre,vivo.afex_tal,vivo.afex_ovcc,'verlo')}`:''}.</p>`:'<p class="ok">Supresor: operativo.</p>';
+ const fg=F.has(followId)?`<p class="bad">Fuga en ${esc(art(F.get(followId)))}${vivo&&vivo.fuga?` desde el ${tlabel(vivo.fuga_t)}; ${miss(vivo.fuga_pre,vivo.fuga_tal,vivo.fuga_ovcc,'verla')}`:''}.</p>`:'<p class="ok">Sin fugas.</p>';
+ const card=$('tcard'),h=`<h3>${followId} <button id="tClose">Dejar de seguir</button></h3><p>${donde}.</p>${sup}${fg}<p class="small">Estado real al cierre del turno. Nadie en la mina lo sabe si no aparece en un pre-uso, una mantención o una OVCC.</p>`;
+ if(card.dataset.h!==h){card.innerHTML=h;card.dataset.h=h}card.hidden=false}
+
+// ---------- capas ----------
+const CAPAS=[['fallas','Fallas ocultas','#ff5a4e',true],['barras','Barras de las personas','#7aa7ff',true],['zonas','Nombres de zonas','#93a8bb',true],['globos','Lo que hace cada uno','#f2f6f9',true],['ids','Número de cada camión','#5fb0ff',false]];
+const capa={};for(const c of CAPAS)capa[c[0]]=c[3];
+$('layers').innerHTML=CAPAS.map(c=>`<label class="chk"><input type="checkbox" data-c="${c[0]}" ${c[3]?'checked':''}><span class="sw" style="background:${c[2]}"></span>${c[1]}</label>`).join('');
+$('layers').addEventListener('change',e=>{capa[e.target.dataset.c]=e.target.checked});
+
+// ---------- overlay HTML ----------
+const ZLBL=[['RAJO · FONDO',[0,-108,0]],['RAMPA PRINCIPAL',(()=>{const s=.42,a=-s*TH,y=-NB*BH*s,r=wallMid(y);return[r*Math.cos(a),y+12,r*Math.sin(a)]})()],['CHANCADO PRIMARIO',[C[0],30,C[2]]],['BOTADERO',[DUMP[0]+60,48,DUMP[2]]],['TALLER 797',[WS[0],17,WS[2]]],['PETROLERA',[FS[0],12,FS[2]]]];
+ov.innerHTML=ZLBL.map(z=>`<div class="lbl" hidden>${z[0]}</div>`).join('')+TRK.map(()=>'<div class="mk" hidden></div>').join('')+actors.map(()=>'<div class="pb" hidden><i class="e"><span></span></i><i class="s"><span></span></i></div>').join('')+Array.from({length:8},()=>'<div class="bub" hidden></div>').join('');
+const lblEls=[...ov.querySelectorAll('.lbl')],mkEls=[...ov.querySelectorAll('.mk')],pbEls=[...ov.querySelectorAll('.pb')],bubEls=[...ov.querySelectorAll('.bub')];
+let W=1,H=1,PV,eye;
+function resize(){const r=view.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);gl.viewport(0,0,cv.width,cv.height)}
+new ResizeObserver(resize).observe(view);resize();
+function draw(buf,m,col,e,a){gl.bindBuffer(gl.ARRAY_BUFFER,buf.b);gl.vertexAttribPointer(aP,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(aN,3,gl.FLOAT,false,24,12);gl.uniformMatrix4fv(U.uM,false,m);gl.uniform3fv(U.uC,col);gl.uniform1f(U.uE,e||0);gl.uniform1f(U.uA,a==null?1:a);gl.drawArrays(gl.TRIANGLES,0,buf.c)}
+gl.enableVertexAttribArray(aP);gl.enableVertexAttribArray(aN);gl.enable(gl.DEPTH_TEST);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+const ID=M.T(0,0,0),GREYX=hex('#8a8f93'),ORE=hex('#6d5a47'),WASTE=hex('#9a8670');
+function proj(p){const c=[0,1,2,3].map(r=>PV[r]*p[0]+PV[4+r]*p[1]+PV[8+r]*p[2]+PV[12+r]);if(c[3]<=0)return null;return[((c[0]/c[3])*.5+.5)*W,(1-((c[1]/c[3])*.5+.5))*H]}
+function place(el,p,show){const q=show&&proj(p);if(!q||q[0]<-50||q[0]>W+50||q[1]<0||q[1]>H+50){el.hidden=true;return null}el.hidden=false;el.style.left=q[0]+'px';el.style.top=q[1]+'px';return q}
+function setTxt(el,t,c){if(el.textContent!==t)el.textContent=t;const k='bub'+(c?' '+c:'');if(el.className!==k)el.className=k}
+
+// ---------- bucle ----------
+let last=performance.now(),acc={f:0,s:0,w:0},flewFire=-1,heldIdx=-1;
+const ease=u=>u*u*(3-2*u);
+onTurnHook=(i)=>{panels(i);nowLevels(TS[i]);if(semanas().length!==stripWeeks)buildStrip();if(followId)tarjeta()};
+resetHook=()=>{ubicarFlota();followId=null;$('tcard').hidden=true;for(const p of PART)p.l=0};
+function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
+ let i=Math.floor(cur);const T0=TS[i];
+ const slow=stopFire&&T0&&T0.amagos.length,eff=slow?1:speed;
+ if(playing){cur+=dt*eff/D;if(Math.floor(cur)>=TS.length){if(TS.length<MAXT)generar();else{cur=TS.length-.001;setPlay(false)}}}
+ i=Math.floor(cur);const T=TS[i],ph=cur-i;
+ if(i!==lastIdx){lastIdx=i;onTurnHook(i);flewFire=-1}
+ const am=T.amagos[0],amT=am?tByID(am.camion):null;
+ if(stopFire&&am&&ph>=.92&&!shown.has(i)){shown.add(i);setPlay(false);const e=$('evc');e.innerHTML=cardHTML(i,am);e.hidden=false}
+ const fast=playing&&eff>=16,pv=fast?.4:ph,night=T.turno==='Noche',ef=Math.max(0,Math.min(1,(ph-.2)/.7));
+ // camiones en ruta (los del taller salen de la ruta durante el turno; el del amago se detiene)
+ const taller=new Set(T.taller.map(r=>r.camion)),parados=new Set(T.amagos.map(a=>a.camion));
+ const vel=playing?70*Math.min(eff,2):0;
+ const activos=TRK.filter(t=>!taller.has(t.id));
+ for(const t of activos){if(parados.has(t.id)&&ph>.1)continue;const Lk=LOOPS[t.k].L;let gap=1e9;
+  for(const o of activos)if(o!==t&&o.k===t.k){const g=((o.u-t.u)%Lk+Lk)%Lk;if(g>0&&g<gap)gap=g}
+  const paso=vel*dt;if(gap-paso>26)t.u+=paso;else if(gap>26)t.u+=gap-26}
+ for(const t of TRK){
+  const q=enRuta(t.k,t.u);t.p=q.p;t.yaw=q.yaw;t.pitch=q.pitch;t.cargado=q.cargado;t.m=M.mul(M.mul(M.T(...q.p),M.RY(q.yaw)),M.RZ(q.pitch))}
+ if(am&&stopFire&&ph>=.12&&flewFire!==i&&!fast){flewFire=i;camPrev={vista,followId,goal:{t:cam.t.slice(),dist:cam.dist,yaw:cam.yaw,pitch:cam.pitch}};followId=am.camion;vista='seg';autoYaw=true;const fy=amT.yaw,ex=Math.cos(fy)+Math.sin(fy),ez=-Math.sin(fy)+Math.cos(fy);cam.goal={t:amT.p.slice(),dist:48,yaw:amT.p[1]<-3?yawRajo(amT.p):Math.atan2(ex,ez),pitch:amT.p[1]<-3?.55:.36};mark();tarjeta()}
+ // cámara
+ if(followId){const t=tByID(followId);if(!cam.goal)cam.goal={t:t.p.slice(),dist:cam.dist,yaw:null};cam.goal.t=[t.p[0],t.p[1]+3,t.p[2]];if(autoYaw&&t.p[1]<-3){cam.goal.yaw=yawRajo(t.p);cam.goal.pitch=Math.max(cam.pitch,.5)}}
+ if(autoGiro)cam.yaw+=dt*.08;
+ if(cam.goal){const g=cam.goal,k=Math.min(1,dt*2.4),cerca0=Math.hypot(g.t[0]-cam.t[0],g.t[1]-cam.t[1],g.t[2]-cam.t[2])<40,kt=followId&&cerca0?1:k;if(g.dist!=null)cam.dist+=(g.dist-cam.dist)*k;for(let j=0;j<3;j++)cam.t[j]+=(g.t[j]-cam.t[j])*kt;
+  if(g.yaw!=null){let dy=g.yaw-cam.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));cam.yaw+=dy*k;cam.pitch+=(g.pitch-cam.pitch)*k}
+  if(!followId&&Math.abs((g.dist??cam.dist)-cam.dist)<.05&&Math.hypot(g.t[0]-cam.t[0],g.t[2]-cam.t[2])<.05)cam.goal=null}
+ const cp=Math.cos(cam.pitch);eye=[cam.t[0]+cam.dist*cp*Math.sin(cam.yaw),cam.t[1]+cam.dist*Math.sin(cam.pitch),cam.t[2]+cam.dist*cp*Math.cos(cam.yaw)];
+ PV=M.mul(M.P(.85,W/H,Math.max(.5,cam.dist*.012),cam.dist*6+2600),M.L(eye,cam.t));
+ const sky=night?hex('#0e1620'):hex('#b6c6d3');gl.clearColor(sky[0],sky[1],sky[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniformMatrix4fv(U.uPV,false,PV);gl.uniform3fv(U.uEye,eye);gl.uniform3fv(U.uFog,sky);gl.uniform2f(U.uFogD,Math.max(80,cam.dist*1.1),Math.max(160,cam.dist*2.6));
+ const Lg=[.35,.85,.4],ll=Math.hypot(...Lg);gl.uniform3fv(U.uL,Lg.map(v=>v/ll));
+ gl.uniform3fv(U.uLc,night?[.42,.42,.48]:[.62,.6,.56]);gl.uniform3fv(U.uSky,night?[.44,.47,.58]:[.6,.63,.68]);gl.uniform3fv(U.uGr,night?[.24,.23,.24]:[.36,.33,.3]);
+ const pulse=.25+.2*Math.sin(now/1000*4);
+ for(const s of mina)draw(s,ID,s.col,0);
+ const WM=M.T(WS[0],0,WS[2]);
+ for(const s of stat)draw(s,WM,s.zone==='win'&&night?hex('#1a2838'):s.col,s.zone==='win'&&!night?.35:0);
+ // palas
+ const sw=now/1000;PALAS.forEach((p,k)=>{const base=M.mul(M.T(...p.p),M.RY(p.y));for(const s of palaL)draw(s,base,s.col);
+  const ang=playing?.55*(.5-.5*Math.cos(sw*.9+k*2)):.3;const up=M.mul(base,M.RY(ang));for(const s of palaU)draw(s,up,s.col)});
+ // camiones en ruta
+ const A=new Set(T.flota.afex.map(a=>a[0]));
+ for(const t of TRK){if(taller.has(t.id))continue;const sel=t.id===followId,e=sel?pulse*.5:0;
+  for(const s of truck)draw(s,t.m,s.zone==='afex'&&A.has(t.id)&&cam.dist<160&&capa.fallas?GREYX:s.col,e);
+  if(t.cargado)draw(unit,M.mul(t.m,M.mul(M.T(-2.9,4.6,0),M.S(9.4,1.9,7.2))),t.k===0?ORE:WASTE)}
+ // camión del taller: entra en reversa, se atiende y sale; el segundo espera en la explanada
+ const r0=T.taller[0],tx=pv<.12?60*(1-ease(pv/.12)):pv<.76?0:130*Math.min(1,((pv-.76)/.22)**2),parked=tx===0;
+ const prevBad=i>0&&TS[i-1].flota.afex.some(a=>a[0]===r0.camion);
+ const afexBad=(r0.llega_con.includes('afex')&&!(r0.afex_reparado&&pv>.36))||(r0.afex_descargado&&pv>.4)||(prevBad&&!r0.afex_reparado);
+ const tM=M.mul(WM,M.T(tx,0,0));
+ if(tx<80)for(const s of truck)draw(s,tM,s.zone==='afex'&&afexBad?GREYX:s.col,r0.camion===followId?pulse*.5:0);
+ if(tx<80&&r0.llega_con.includes('fuga')&&!(r0.fuga_encontrada&&pv>.32)){gl.enable(gl.BLEND);gl.depthMask(false);draw(unit,M.mul(WM,M.mul(M.T(tx+5.5,0.03,0.4),M.S(2.6,.02,1.8))),[.05,.05,.05],0,.55);gl.depthMask(true);gl.disable(gl.BLEND)}
+ const t2M=M.mul(WM,M.mul(M.T(52,0,13),M.RY(Math.PI)));if(T.taller[1])for(const s of truck)draw(s,t2M,s.col,T.taller[1].camion===followId?pulse*.5:0);
+ // personas
+ const bubs=[],cerca=cam.dist<160&&Math.hypot(cam.t[0]-WS[0],cam.t[2]-WS[2])<120;
+ actors.forEach((a,k)=>{const el=pbEls[k];if(a.hide&&a.hide(pv)){el.hidden=true;return}const q=kf(a.keys(T),pv),C=T.conducta||{};
+  const paso=a.rol==='mant'?(C.mantApurado?1.6:C.mantCansado?.65:1):a.rol==='op'?(C.opMedias?.65:1):1;
+  const yaw=q.yaw==null?a.face:q.yaw,wp=OFFS(q.x,q.y,q.z);person(a,wp[0],wp[1],wp[2],yaw,q.mv&&!fast?now/1000*8*paso:0,false);
+  const lv=T.niveles[a.rol];if(cerca&&capa.barras&&!fast&&(lv.e||lv.s)){const r=place(el,[wp[0],wp[1]+3.3,wp[2]],true);if(r){const sp=el.querySelectorAll('span');sp[0].style.width=lv.e+'%';sp[1].style.width=lv.s+'%';el.title=`${a.name}: estrés ${lv.e}, sueño ${lv.s}`}}else el.hidden=true;
+  if(!fast&&cerca&&capa.globos){const b=a.bub(T,pv);if(b)bubs.push([b[0],b[1],[wp[0],wp[1]+4.4,wp[2]]])}});
+ const wd=OFFS(WELD[0],0,WELD[1]);person({vest:'#7a8288',hat:'#2a2d30'},wd[0],0,wd[2],Math.PI,0,true);
+ if(!fast&&cerca&&capa.globos){const hz=T.hazards.find(h=>h.control==='PC04');if(hz&&ph>.3&&ph<.55)bubs.push([`Hazard: ${hz.titulo}`,'',[wd[0],2.9,wd[2]]])}
+ // amago en ruta: fuego, humo, supresor y escape del operador
+ let fl=0,sm=0,wh=false,F0=null,F1=null,FS1=null;
+ const showF=am&&ph>=.15&&amT;
+ if(showF){F0=tp(amT.m,[5.6,2.4,0],1);F1=tp(amT.m,[5.2,4.2,-.6],1);FS1=tp(amT.m,[5.2,5.4,0],1);
+  if(am.supresor_ok){fl=ef<.12?0:ef<.3?(ef-.12)/.18*.6:ef<.42?.6*(1-(ef-.3)/.12):0;sm=ef<.05?0:ef<.3?(ef-.05)/.25:Math.max(0,1-(ef-.3)/.45);wh=ef>.3&&ef<.45}else{fl=ef<.12?0:Math.min(1,(ef-.12)/.4);sm=Math.min(1,ef/.3)}
+  const txt=ef<.12?[`Fuga en ${art(am.fuga)}: se enciende`,'bad']:am.supresor_ok?(ef<.3?['Se activa el supresor','']:ef<.6?['El supresor apaga el amago','ok']:null):(ef<.38?[am.supresor==='operativo'?'El supresor no se activa':`Supresor ${am.supresor}: no funciona`,'bad']:am.resultado.startsWith('S10')?['S10: operador atrapado en la cabina','bad']:null);
+  if(txt&&ph<.97&&capa.globos)bubs.push([txt[0],txt[1],tp(amT.m,[3,12,0],1)]);
+  if(!am.supresor_ok&&!am.resultado.startsWith('S10')&&ef>.38){const q=kf([[.38,5.2,-2.8,4.15],[.44,7.6,2.9,4.15],[.5,9.6,2.9,0],[.7,11,18,0]],ef),wp=tp(amT.m,[q.x,q.y,q.z],1),nx=tp(amT.m,[q.x+.01,q.y,q.z+.5],1);
+   person({vest:'#f08a18',hat:'#f2b705'},wp[0],wp[1],wp[2],Math.atan2(nx[0]-wp[0],nx[2]-wp[2]),q.mv?now/1000*10:0,false);if(ef<.8&&capa.globos)bubs.push(['El operador escapa','ok',[wp[0],wp[1]+3,wp[2]]])}}
+ if(playing&&!fast&&showF){acc.f+=dt*40*fl;acc.s+=dt*14*sm;acc.w+=wh?dt*90:0;const nf=Math.floor(acc.f),ns=Math.floor(acc.s),nw=Math.floor(acc.w);acc.f-=nf;acc.s-=ns;acc.w-=nw;
+  spawn(0,nf,F0[0],F0[1],F0[2],3.4,2.2,3.4);spawn(1,ns,FS1[0],FS1[1],FS1[2],3.4,.6,3);spawn(2,nw,F1[0],F1[1],F1[2],3,.6,3)}
+ if(playing)for(const p of PART)if(p.l>0){p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.k===2)p.vy-=3*dt}
+ if(!showF)for(const p of PART)p.l=0;
+ gl.enable(gl.BLEND);gl.depthMask(false);
+ if(showF&&fl>0)draw(unit,M.mul(M.T(F0[0],F0[1]+.8,F0[2]),M.S(4.6,2.4,4.6)),[1,.42,.05],1.2,.22+.18*fl+.08*Math.sin(now/90));
+ for(const kk of[1,2,0])for(const p of PART)if(p.l>0&&p.k===kk){const s=p.s*(p.k===1?1+(1.6-p.l)*.8:1);draw(unit,M.mul(M.T(p.x,p.y,p.z),M.S(s,s,s)),p.k===0?(p.l>.45?[1,.36,.04]:[1,.62,.12]):p.k===1?[.12,.12,.13]:[.95,.97,1],p.k===0?.75:p.k===2?.8:0,p.k===1?Math.min(.5,p.l*.35):p.k===2?.85:.95)}
+ gl.depthMask(true);gl.disable(gl.BLEND);
+ // chispas de soldadura en el taller
+ if(playing&&!fast){for(const s of sparks){if(s.l<=0){s.x=wd[0];s.y=1.15;s.z=wd[2]-1;const a=rnd()*6.28;s.vx=Math.cos(a)*2;s.vz=Math.sin(a)*2;s.vy=1+rnd()*2.5;s.l=.4+rnd()*.6}s.l-=dt;s.vy-=9*dt;s.x+=s.vx*dt;s.y=Math.max(.05,s.y+s.vy*dt);s.z+=s.vz*dt}}
+ if(cam.dist<300)for(const s of sparks)if(s.l>0)draw(unit,M.mul(M.T(s.x,s.y,s.z),M.S(.07,.07,.07)),[1,.75,.2],2.2);
+ // overlay: zonas, marcas de los camiones y globos
+ ZLBL.forEach((z,k)=>place(lblEls[k],z[1],capa.zonas&&cam.dist>90));
+ const F=new Set(T.flota.fuga.map(a=>a[0]));
+ TRK.forEach((t,k)=>{const el=mkEls[k],enT=taller.has(t.id),pos=enT?(t.id===r0.camion?tp(tM,[0,9,0],1):tp(t2M,[0,9,0],1)):[t.p[0],t.p[1]+9,t.p[2]];
+  t.scr=(!enT||t.id!==r0.camion||tx<80)?proj(pos):null;
+  const s=capa.fallas&&A.has(t.id),f=capa.fallas&&F.has(t.id),sel=t.id===followId,ids=capa.ids||sel;
+  if(!(s||f||ids)||(enT&&t.id===r0.camion&&tx>=80)){el.hidden=true;return}
+  const h=(ids?`<b class="${sel?'sel':'id'}">${t.id.slice(2)}</b>`:'')+(s?'<b class="s">S</b>':'')+(f?'<b class="f">F</b>':'');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}place(el,pos,true)});
+ const placed=[];bubEls.forEach((el,k)=>{const b=bubs[k],q=b&&proj(b[2]);if(!q||q[0]<-50||q[0]>W+50||q[1]<0||q[1]>H+50){el.hidden=true;return}setTxt(el,b[0],b[1]);let y=q[1];for(let r=0;r<4;r++)for(const o of placed)if(Math.abs(o[0]-q[0])<190&&Math.abs(o[1]-y)<30)y=o[1]-32;placed.push([q[0],y]);el.hidden=false;el.style.left=q[0]+'px';el.style.top=y+'px'});
+ const vn=followId?`Siguiendo el ${followId}`:(VIEWS.find(v=>v.id===vista)||{t:'Vista libre'}).t;
+ const hud=`<b>${vn}</b><br>Semana ${T.semana} · ${dow(T.fecha)} ${fdate(T.fecha)} · turno ${T.turno.toLowerCase()}<br>${30-T.taller.length} camiones en ruta · ${T.taller.length} en el taller`;
+ if($('hudTL').dataset.h!==hud){$('hudTL').innerHTML=hud;$('hudTL').dataset.h=hud}
+ if(followId&&((now|0)%500<20))tarjeta();
+ requestAnimationFrame(frame)}
+// ---------- mouse y pantalla táctil ----------
+const ptr=new Map();let moved=0,pinch=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(ptr.size===2){const [a,b]=[...ptr.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId),dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(ptr.size===1){autoYaw=false;cam.yaw-=dx*.006;cam.pitch=Math.min(1.45,Math.max(.08,cam.pitch+dy*.005));if(cam.goal)cam.goal.yaw=null}else if(ptr.size===2){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);cam.dist=Math.min(2200,Math.max(8,cam.dist*pinch/d));pinch=d;if(cam.goal)cam.goal.dist=null}
+ if(!followId&&moved>6){cam.goal=null;if(vista!=='libre'){vista='libre';mark()}}});
+cv.addEventListener('pointerup',e=>{if(ptr.size===1&&moved<6){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=30;
+ for(const t of TRK)if(t.scr){const d=Math.hypot(t.scr[0]-mx,t.scr[1]-my+10);if(d<bd){bd=d;best=t}}if(best)seguir(best.id)}ptr.delete(e.pointerId)});
+cv.addEventListener('pointercancel',e=>ptr.delete(e.pointerId));
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.min(2200,Math.max(8,cam.dist*(1+Math.sign(e.deltaY)*.1)));if(cam.goal)cam.goal.dist=null},{passive:false});
+$('evc').addEventListener('click',e=>{if(e.target.id==='bGo'&&camPrev){followId=camPrev.followId;vista=camPrev.vista;cam.goal=camPrev.followId?null:camPrev.goal;camPrev=null;if(!followId)$('tcard').hidden=true;mark()}});
+requestAnimationFrame(frame);
+}
+// ---------- inicio ----------
+buildRoles();nuevaCorrida(1);casos();
+
+</script>
+</body>
+</html>
