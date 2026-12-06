@@ -1005,7 +1005,7 @@ for(const e of(SI.ESP||[])){const r=56;cylT(CONC,[e[0],e[1]+2.5,e[2]],r,5,'y',48
  cylT(CONC,[e[0],e[1]+5,e[2]],3,7,'y',12,M.T(0,0,0));MN.box(STEEL,[e[0]-r,e[1]+6.5,e[2]-1.2],[e[0]+r,e[1]+8,e[2]+1.2])}
 // botadero: cordón de seguridad en la cresta, bulldozer y torre
 const BOT=(()=>{const R=LOOPS[1],q=R.descarga,d=R.dE;return{q,d,crest:[q[0]+d[0]*8,q[1],q[2]+d[1]*8]}})();
-{const d=BOT.d,r=[-d[1],d[0]],c=BOT.crest;for(let k=-10;k<=10;k++){if(Math.abs(k)<2)continue;const p=[c[0]+r[0]*k*6,c[1],c[2]+r[1]*k*6];MN.box('#8d806e',[p[0]-3.2,p[1]-.5,p[2]-3.2],[p[0]+3.2,p[1]+1.6,p[2]+3.2])}
+{const d=BOT.d,r=[-d[1],d[0]],c=BOT.crest;for(let k=-10;k<=10;k++){if(Math.abs(k)<3)continue;const p=[c[0]+r[0]*k*6,c[1],c[2]+r[1]*k*6];if(LOOPS[1].pts.some(q=>Math.hypot(q[0]-p[0],q[2]-p[2])<8))continue;MN.box('#8d806e',[p[0]-3.2,p[1]-.5,p[2]-3.2],[p[0]+3.2,p[1]+1.6,p[2]+3.2])}
  torre([c[0]-d[0]*40+r[0]*45,c[1],c[2]-d[1]*40+r[1]*45],Math.atan2(-d[1],d[0]))}
 // camioneta (vehículo liviano): carrocería blanca, pértiga con banderín
 function camioneta(p,yaw,mk){const m=at(p,yaw),B=(c,a,b)=>(mk?mk.box(c,a,b,'',m):bxm(m,c,a,b));
@@ -1055,10 +1055,12 @@ const aljibe=done(AJ.bk);
 const LV=maker();camioneta([0,0,0],0,LV);const livi=done(LV.bk);
 const camino=n=>{const c=TER.caminos.find(x=>x.n===n);if(!c)return null;const P=c.p,cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][2]-P[i-1][2]));return{P,cum,L:cum[cum.length-1],w:c.w}};
 // ida y vuelta por un camino, por el lado derecho
-function vaiven(C,u,lado){const L=C.L,k=((u%(2*L))+2*L)%(2*L),ida=k<L,s=ida?k:2*L-k;let lo=0,hi=C.P.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(C.cum[m]<=s)lo=m;else hi=m-1}
+function vaiven(C,u,lado){const s0=C.s0||0,L=(C.s1??C.L)-s0,k=((u%(2*L))+2*L)%(2*L),ida=k<L,s=s0+(ida?k:2*L-k);let lo=0,hi=C.P.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(C.cum[m]<=s)lo=m;else hi=m-1}
  const a=C.P[lo],b=C.P[Math.min(lo+1,C.P.length-1)],seg=(C.cum[lo+1]??C.cum[lo])-C.cum[lo],f=seg>0?(s-C.cum[lo])/seg:0;let dx=b[0]-a[0],dz=b[2]-a[2];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;if(!ida){dx=-dx;dz=-dz}
- const off=lado*(C.w/2-3.2),p=[a[0]+(b[0]-a[0])*f-dz*off,a[1]+(b[1]-a[1])*f+.05,a[2]+(b[2]-a[2])*f+dx*off];return{p,yaw:Math.atan2(-dz,dx),pitch:Math.atan(((b[1]-a[1])/l)*(ida?1:-1))*.9}}
-const APOYO=[['rampa',aljibe,14,.1],['chancado',aljibe,12,.5],['taller',livi,22,.2],['botadero',livi,24,.7],['salida',livi,18,.35]].map(([n,mod,v,f])=>{const C=camino(n);return C?{C,mod,v,u:f*2*C.L}:null}).filter(Boolean);
+ const off=lado*(C.w/2-2.4),p=[a[0]+(b[0]-a[0])*f-dz*off,a[1]+(b[1]-a[1])*f+.05,a[2]+(b[2]-a[2])*f+dx*off];return{p,yaw:Math.atan2(-dz,dx),pitch:Math.atan(((b[1]-a[1])/l)*(ida?1:-1))*.9}}
+// cada vehículo de apoyo va y vuelve solo por un tramo de su camino que nunca toca el carril de los camiones
+// (tramos calculados con la huella de cada vehículo y 0,5 m de holgura)
+const APOYO=[['rampa',aljibe,14,.1,2674,3595],['chancado',aljibe,12,.5,21,451],['taller',livi,22,.2,507,994],['botadero',livi,24,.7,418,2453],['salida',livi,18,.35,55,356]].map(([n,mod,v,f,s0,s1])=>{const C=camino(n);if(!C)return null;C.s0=Math.min(s0,C.L);C.s1=Math.min(s1,C.L);return{C,mod,v,u:f*2*(C.s1-C.s0)}}).filter(Boolean);
 
 // ---------- relieve: decodificación, colores, sombras y malla ----------
 const TERR={ready:false,tiles:[],far:null,H:null,berm:null,obras:null,err:null};
@@ -1286,6 +1288,9 @@ let last=performance.now(),acc={f:0,s:0,w:0},flewFire=-1,heldIdx=-1;
 const ease=u=>u*u*(3-2*u);
 onTurnHook=(i)=>{panels(i);nowLevels(TS[i]);if(semanas().length!==stripWeeks)buildStrip();if(followId)tarjeta()};
 resetHook=()=>{ubicarFlota();followId=null;$('tcard').hidden=true;for(const p of PART)p.l=0};
+function huella(p,yaw,hl,hw){const c=Math.cos(yaw),sn=-Math.sin(yaw);return{x:p[0],z:p[2],y:p[1],ax:[c,sn],ay:[-sn,c],hl,hw}}
+function choca(A,B){for(const v of[A.ax,A.ay,B.ax,B.ay]){const ra=A.hl*Math.abs(A.ax[0]*v[0]+A.ax[1]*v[1])+A.hw*Math.abs(A.ay[0]*v[0]+A.ay[1]*v[1]),rb=B.hl*Math.abs(B.ax[0]*v[0]+B.ax[1]*v[1])+B.hw*Math.abs(B.ay[0]*v[0]+B.ay[1]*v[1]);
+ if(Math.abs((B.x-A.x)*v[0]+(B.z-A.z)*v[1])>ra+rb)return false}return true}
 function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  let i=Math.floor(cur);const T0=TS[i];
  const slow=stopFire&&T0&&T0.amagos.length,eff=slow?1:speed;
@@ -1299,9 +1304,25 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  const taller=new Set(T.taller.map(r=>r.camion)),parados=new Set(T.amagos.map(a=>a.camion));
  const vel=playing?36*Math.min(eff,2):0;
  const activos=TRK.filter(t=>!taller.has(t.id));
- for(const t of activos){if(parados.has(t.id)&&ph>.1)continue;const Lk=LOOPS[t.k].L;let gap=1e9;
+ // huellas: un camión no avanza si 10 m más adelante chocaría con otro (cruces, retornos y empalmes);
+ // si los dos se estorban, pasa primero el de mineral (y entre iguales, el de número menor)
+ const HU=new Map();for(const t of activos){const q=enRuta(t.k,t.u+10);HU.set(t,{a:huella(t.p,t.yaw,7.25,3.6),f:huella(q.p,q.yaw,8.25,4.1),y:q.p[1]})}
+ const estorba=(t,o)=>{const A=HU.get(t),B=HU.get(o);return Math.hypot(o.p[0]-t.p[0],o.p[2]-t.p[2])<40&&Math.abs(B.a.y-A.y)<8&&choca(A.f,B.a)};
+ const manda=(t,o)=>t.k!==o.k?t.k<o.k:t.id<o.id;
+ // 1) cuánto quiere avanzar cada camión según la distancia al de adelante
+ const plan=new Map();
+ for(const t of activos){if(parados.has(t.id)&&ph>.1||!vel){plan.set(t,0);continue}const Lk=LOOPS[t.k].L;let gap=1e9;
   for(const o of activos)if(o!==t&&o.k===t.k){const g=((o.u-t.u)%Lk+Lk)%Lk;if(g>0&&g<gap)gap=g}
-  const paso=vel*dt*t.sf;if(gap-paso>34)t.u+=paso;else if(gap>34)t.u+=gap-34}
+  // camiones de la otra ruta que van adelante por el mismo carril (rampa y caminos compartidos)
+  const hx=Math.cos(t.yaw),hz=-Math.sin(t.yaw);
+  for(const o of activos){if(o===t||o.k===t.k)continue;const vx=o.p[0]-t.p[0],vz=o.p[2]-t.p[2],al=vx*hx+vz*hz;if(al<=(t.k?-3:3)||al>60)continue;
+   if(Math.abs(vx*hz-vz*hx)>8.5||Math.abs(o.p[1]-t.p[1])>9)continue;if(Math.cos(o.yaw)*hx-Math.sin(o.yaw)*hz<.2&&!(parados.has(o.id)&&ph>.1))continue;if(al<gap)gap=al}
+  const paso=vel*dt*t.sf;plan.set(t,gap-paso>34?paso:gap>34?gap-34:0)}
+ // 2) en cruces y retornos cede el paso; si los dos se estorban y ambos pueden moverse, pasa el que manda
+ for(const t of activos){const st=plan.get(t);if(!st)continue;
+  let cede=false;for(const o of activos){if(o===t||!estorba(t,o))continue;if(manda(t,o)&&estorba(o,t)&&plan.get(o)>0)continue;cede=true;break}
+  if(cede){t.cede=(t.cede||0)+dt;if(t.cede<12)continue}else t.cede=0;
+  t.u+=st}
  for(const t of TRK){
   const q=enRuta(t.k,t.u);t.p=q.p;t.yaw=q.yaw;t.pitch=q.pitch;t.cargado=q.cargado;t.enRajo=q.enRajo;t.sf=q.sf;t.m=M.mul(M.mul(M.T(...q.p),M.RY(q.yaw)),M.RZ(q.pitch))}
  if(am&&stopFire&&ph>=.12&&flewFire!==i&&!fast){flewFire=i;camPrev={vista,followId,goal:{t:cam.t.slice(),dist:cam.dist,yaw:cam.yaw,pitch:cam.pitch}};followId=am.camion;vista='seg';autoYaw=true;const fy=amT.yaw,ex=Math.cos(fy)+Math.sin(fy),ez=-Math.sin(fy)+Math.cos(fy);cam.goal={t:amT.p.slice(),dist:52,yaw:amT.enRajo?yawRajo(amT.p):Math.atan2(ex,ez),pitch:amT.enRajo?.5:.36};mark();tarjeta()}
@@ -1325,7 +1346,8 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  {const d=BOT.d,tt=now/1000,push=.5-.5*Math.cos(tt*.8),lat=26*Math.sin(tt*.07),c=BOT.crest,p=[c[0]-d[0]*(16-9*push)-d[1]*lat,c[1],c[2]-d[1]*(16-9*push)+d[0]*lat];
   const m=M.mul(M.T(...p),M.RY(Math.atan2(-d[1],d[0])));for(const s of dozer)draw(s,m,s.col)}
  // vehículos de apoyo (aljibes y camionetas) y frentes de expansión
- for(const v of APOYO){if(playing)v.u+=v.v*Math.min(eff,2)*dt;const q=vaiven(v.C,v.u,1),m=M.mul(M.mul(M.T(...q.p),M.RY(q.yaw)),M.RZ(q.pitch));for(const s of v.mod)draw(s,m,s.col);
+ for(const v of APOYO){if(playing)v.u+=v.v*Math.min(eff,2)*dt;const q=vaiven(v.C,v.u,1);
+  const m=M.mul(M.mul(M.T(...q.p),M.RY(q.yaw)),M.RZ(q.pitch));for(const s of v.mod)draw(s,m,s.col);
   if(night&&cam.dist<1500)for(const z of[-1,1])draw(unit,M.mul(m,M.mul(M.T(v.mod===aljibe?6.05:2.65,v.mod===aljibe?2.4:1,z),M.S(.2,.45,.6))),[1,.95,.75],2.5)}
  FRENTES.forEach((F,k)=>{const base=M.mul(M.mul(M.T(...F.pala.p),M.RY(F.pala.y)),M.S(1.35,1.35,1.35));for(const s of palaL)draw(s,base,s.col);const ang=playing?.5*(.5-.5*Math.cos(sw0*.7+k)):.25;for(const s of palaU)draw(s,M.mul(base,M.RY(ang)),s.col);
   const tm=M.mul(M.T(...F.camion.p),M.RY(F.camion.yaw));for(const s of truck)draw(s,tm,s.col);draw(unit,M.mul(tm,M.mul(M.T(-2.9,4.6,0),M.S(9.4,1.2,7.2))),ORE)});
