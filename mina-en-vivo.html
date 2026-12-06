@@ -56,6 +56,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--yellow);outline
 .hud.tl{left:12px;top:10px;background:rgba(9,15,21,.82);border:1px solid var(--line2);border-radius:10px;padding:8px 11px;line-height:1.55}
 .hud.tl b{color:var(--text);font-size:.78rem}
 .hud.br{right:12px;bottom:10px;text-align:right}
+.hud.br .htc{display:none}
+@media (hover:none) and (pointer:coarse){.hud.br .hpc{display:none}.hud.br .htc{display:inline}}
+@media (max-width:700px){.hud.br{top:88px;bottom:auto;left:12px;right:auto;max-width:calc(100% - 24px);text-align:left;line-height:1.5;color:var(--text);background:rgba(9,15,21,.72);border-radius:8px;padding:5px 9px}}
 .hud.bl{left:12px;bottom:10px}
 .chipbar{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;background:rgba(9,15,21,.82);border:1px solid var(--line2);border-radius:999px;padding:3px 9px;color:var(--text);font:600 .66rem var(--mono)}
@@ -201,7 +204,7 @@ details summary{cursor:pointer;font-weight:700;font-size:.84rem}
     <div class="ov" id="ov"></div>
     <div class="hud tl" id="hudTL" aria-live="off"></div>
     <div class="hud bl"><div class="chipbar"><span class="chip"><i style="background:#ff5a4e"></i>S supresor con falla</span><span class="chip"><i style="background:#f0a860"></i>F fuga</span><span class="chip"><i style="background:#f0a860;height:4px"></i>estrés</span><span class="chip"><i style="background:#7aa7ff;height:4px"></i>sueño</span></div></div>
-    <div class="hud br">Arrastra para girar · rueda o pellizco para acercar · clic en un camión para seguirlo</div>
+    <div class="hud br"><span class="hpc">Arrastra: girar · Clic derecho o Shift+arrastrar: mover · Rueda: acercar donde apuntas · Doble clic: ir ahí · WASD/flechas · Clic en un camión: seguirlo</span><span class="htc">1 dedo: girar · 2 dedos: mover y acercar · Doble toque: ir ahí · Toca un camión para seguirlo</span></div>
     <article class="tcard" id="tcard" hidden aria-live="polite"></article>
     <article class="evc" id="evc" hidden aria-live="polite"></article>
    </div>
@@ -1415,16 +1418,58 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  if($('hudTL').dataset.h!==hud){$('hudTL').innerHTML=hud;$('hudTL').dataset.h=hud}
  if(followId&&((now|0)%500<20))tarjeta();
  requestAnimationFrame(frame)}
-// ---------- mouse y pantalla táctil ----------
-const ptr=new Map();let moved=0,pinch=0;
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(ptr.size===2){const [a,b]=[...ptr.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+// ---------- mouse, teclado y pantalla táctil ----------
+// moverse libre: girar, desplazarse, acercarse justo al punto que se apunta y volar a un punto
+function ojo(){const cp=Math.cos(cam.pitch);return[cam.t[0]+cam.dist*cp*Math.sin(cam.yaw),cam.t[1]+cam.dist*Math.sin(cam.pitch),cam.t[2]+cam.dist*cp*Math.cos(cam.yaw)]}
+function rayo(cx,cy){const r=cv.getBoundingClientRect(),nx=((cx-r.left)/r.width)*2-1,ny=1-((cy-r.top)/r.height)*2,e=ojo();
+ const f=[cam.t[0]-e[0],cam.t[1]-e[1],cam.t[2]-e[2]],fl=Math.hypot(f[0],f[1],f[2])||1;for(let k=0;k<3;k++)f[k]/=fl;
+ const rl=Math.hypot(f[0],f[2])||1,rt=[-f[2]/rl,0,f[0]/rl],up=[rt[1]*f[2]-rt[2]*f[1],rt[2]*f[0]-rt[0]*f[2],rt[0]*f[1]-rt[1]*f[0]];
+ const th=Math.tan(.85/2),a=r.width/r.height,d=[0,1,2].map(k=>f[k]+rt[k]*nx*th*a+up[k]*ny*th),dl=Math.hypot(d[0],d[1],d[2]);return{e,d:d.map(v=>v/dl)}}
+function enPlano(cx,cy,y0){const{e,d}=rayo(cx,cy);if(Math.abs(d[1])<1e-4)return null;const s=(y0-e[1])/d[1];if(!(s>0)||s>Math.max(60000,cam.dist*40))return null;return[e[0]+d[0]*s,y0,e[2]+d[2]*s]}
+function suelo(cx,cy){const{e,d}=rayo(cx,cy),bajo=m=>{const g=alt(e[0]+d[0]*m,e[2]+d[2]*m);return g!=null&&e[1]+d[1]*m<=g};
+ let t=1,prev=0;const tope=Math.max(60000,cam.dist*8);
+ while(t<tope){if(bajo(t)){let lo=prev,hi=t;for(let k=0;k<22;k++){const m=(lo+hi)/2;if(bajo(m))hi=m;else lo=m}return[e[0]+d[0]*hi,e[1]+d[1]*hi,e[2]+d[2]*hi]}prev=t;t+=Math.max(1.5,t*.012)}
+ return enPlano(cx,cy,cam.t[1])}
+const X0=TER.x0,X1=TER.x0+TER.dx*(TER.n-1),Z0=TER.z0,Z1=TER.z0+TER.dz*(TER.n-1);
+function limitar(){cam.t[0]=Math.min(X1,Math.max(X0,cam.t[0]));cam.t[2]=Math.min(Z1,Math.max(Z0,cam.t[2]))}
+function libre(){if(followId){followId=null;$('tcard').hidden=true}cam.goal=null;autoYaw=false;if(vista!=='libre'){vista='libre';mark()}}
+// acercar o alejar dejando fijo el punto G bajo el cursor
+function acercar(k,G){const d0=cam.dist,d1=Math.min(9000,Math.max(8,d0*k));k=d1/d0;if(G)for(let i=0;i<3;i++)cam.t[i]=G[i]+(cam.t[i]-G[i])*k;cam.dist=d1;limitar()}
+// desplazarse "agarrando" el suelo: el punto agarrado queda bajo el dedo o el cursor
+function arrastrar(cx,cy){if(!ancla)return;const P=enPlano(cx,cy,ancla[1]);if(!P)return;let dx=ancla[0]-P[0],dz=ancla[2]-P[2];const l=Math.hypot(dx,dz),lim=cam.dist*.8;if(l>lim){dx*=lim/l;dz*=lim/l}cam.t[0]+=dx;cam.t[2]+=dz;limitar()}
+const ptr=new Map();let moved=0,pinch=0,modo='girar',ancla=null,ultTap=0,ultXY=[0,0];
+const mitad=()=>{const[a,b]=[...ptr.values()];return[(a[0]+b[0])/2,(a[1]+b[1])/2,Math.hypot(a[0]-b[0],a[1]-b[1])||1]};
+const anclar=(x,y)=>suelo(x,y)||cam.t.slice();
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptr.size===1){moved=0;modo=(e.button===1||e.button===2||e.shiftKey||e.ctrlKey||e.metaKey)?'mover':'girar';if(modo==='mover')ancla=anclar(e.clientX,e.clientY)}
+ else if(ptr.size===2){modo='dos';moved=99;const m=mitad();pinch=m[2];ancla=anclar(m[0],m[1])}});
 cv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId),dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
- if(ptr.size===1){autoYaw=false;cam.yaw-=dx*.006;cam.pitch=Math.min(1.45,Math.max(.08,cam.pitch+dy*.005));if(cam.goal)cam.goal.yaw=null}else if(ptr.size===2){const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);cam.dist=Math.min(9000,Math.max(8,cam.dist*pinch/d));pinch=d;if(cam.goal)cam.goal.dist=null}
- if(!followId&&moved>6){cam.goal=null;if(vista!=='libre'){vista='libre';mark()}}});
-cv.addEventListener('pointerup',e=>{if(ptr.size===1&&moved<6){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=30;
- for(const t of TRK)if(t.scr){const d=Math.hypot(t.scr[0]-mx,t.scr[1]-my+10);if(d<bd){bd=d;best=t}}if(best)seguir(best.id)}ptr.delete(e.pointerId)});
-cv.addEventListener('pointercancel',e=>ptr.delete(e.pointerId));
-cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.min(9000,Math.max(8,cam.dist*(1+Math.sign(e.deltaY)*.1)));if(cam.goal)cam.goal.dist=null},{passive:false});
+ if(ptr.size===1&&modo==='girar'){autoYaw=false;cam.yaw-=dx*.006;cam.pitch=Math.min(1.45,Math.max(.08,cam.pitch+dy*.005));if(cam.goal)cam.goal.yaw=null;if(!followId&&moved>6){cam.goal=null;if(vista!=='libre'){vista='libre';mark()}}}
+ else if(ptr.size===1&&modo==='mover'){if(moved>3){libre();arrastrar(e.clientX,e.clientY)}}
+ else if(ptr.size===2){const m=mitad();libre();acercar(pinch/m[2],ancla);pinch=m[2];arrastrar(m[0],m[1])}});
+function soltar(e){ptr.delete(e.pointerId);if(ptr.size===1){modo='girar';moved=99}}
+cv.addEventListener('pointerup',e=>{if(ptr.size===1&&moved<6&&modo==='girar'){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,ahora=performance.now();
+  if(ahora-ultTap<350&&Math.hypot(e.clientX-ultXY[0],e.clientY-ultXY[1])<30){ultTap=0;
+   // doble clic o doble toque: volar hasta ese punto
+   if(!followId){const G=suelo(e.clientX,e.clientY);if(G){libre();cam.goal={t:G,dist:Math.max(25,cam.dist*.4),yaw:null}}}}
+  else{ultTap=ahora;ultXY=[e.clientX,e.clientY];let best=null,bd=30;for(const t of TRK)if(t.scr){const d=Math.hypot(t.scr[0]-mx,t.scr[1]-my+10);if(d<bd){bd=d;best=t}}if(best)seguir(best.id)}}
+ soltar(e)});
+cv.addEventListener('pointercancel',soltar);
+cv.addEventListener('wheel',e=>{e.preventDefault();const dy=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1),k=Math.exp(Math.max(-1.5,Math.min(1.5,dy/100))*.14);
+ if(followId){cam.dist=Math.min(9000,Math.max(8,cam.dist*k));if(cam.goal)cam.goal.dist=null;return}
+ const G=suelo(e.clientX,e.clientY);libre();acercar(k,G)},{passive:false});
+// teclado (con el cursor sobre la mina): WASD o flechas para moverse, Q/E para girar, R/F o +/- para acercar
+const teclas=new Set(),TK=['w','a','s','d','q','e','r','f','+','-','=','arrowup','arrowdown','arrowleft','arrowright'];let sobre=false,tk0=performance.now();
+cv.addEventListener('pointerenter',()=>sobre=true);cv.addEventListener('pointerleave',()=>sobre=false);
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(!sobre||e.altKey||e.ctrlKey||e.metaKey||!TK.includes(k)||(e.target.closest&&e.target.closest('input,textarea,select,button')))return;teclas.add(k);e.preventDefault()});
+addEventListener('keyup',e=>teclas.delete(e.key.toLowerCase()));addEventListener('blur',()=>teclas.clear());
+(function mover(now){const dt=Math.min(.05,(now-tk0)/1000);tk0=now;
+ if(teclas.size){const has=(...k)=>k.some(x=>teclas.has(x)),fw=(has('w','arrowup')?1:0)-(has('s','arrowdown')?1:0),rt=(has('d','arrowright')?1:0)-(has('a','arrowleft')?1:0),gi=(has('e')?1:0)-(has('q')?1:0),zm=(has('f','-')?1:0)-(has('r','+','=')?1:0);
+  if(fw||rt){libre();const v=cam.dist*.9*dt,sy=Math.sin(cam.yaw),cy=Math.cos(cam.yaw);cam.t[0]+=(-sy*fw+cy*rt)*v;cam.t[2]+=(-cy*fw-sy*rt)*v;const g=alt(cam.t[0],cam.t[2]);if(g!=null)cam.t[1]+=(g-cam.t[1])*Math.min(1,dt*3);limitar()}
+  if(gi){cam.yaw+=gi*1.3*dt;autoYaw=false;if(cam.goal)cam.goal.yaw=null}
+  if(zm){if(!followId)libre();acercar(Math.exp(zm*1.4*dt),followId?null:cam.t.slice())}}
+ requestAnimationFrame(mover)})(tk0);
 $('evc').addEventListener('click',e=>{if(e.target.id==='bGo'&&camPrev){followId=camPrev.followId;vista=camPrev.vista;cam.goal=camPrev.followId?null:camPrev.goal;camPrev=null;if(!followId)$('tcard').hidden=true;mark()}});
 requestAnimationFrame(frame);
 }
