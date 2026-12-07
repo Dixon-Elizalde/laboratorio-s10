@@ -1209,13 +1209,13 @@ async function cargarRelieve(){
  const X1=TER.x0+(n-1)*TER.dx,Z1=TER.z0+(n-1)*TER.dz,dentro=(i,j)=>{const x=F.x0+j*F.dx,z=F.z0+i*F.dz;return x>TER.x0+1&&x<X1-1&&z>TER.z0+1&&z<Z1-1};
  TERR.far=subirMalla(vertices(FH,nf,F.x0,F.z0,F.dx,F.dz,fc,fk),nf,0,nf-1,0,nf-1,(i,j)=>!(dentro(i,j)&&dentro(i+1,j)&&dentro(i,j+1)&&dentro(i+1,j+1)));
  obrasSobreRelieve();TERR.ready=true}
-// pretiles de los caminos, correas transportadoras y tendido eléctrico (necesitan la altura del terreno)
+// pretiles de los caminos (en la orilla, por fuera del carril de camionetas y aljibes), correas transportadoras y tendido eléctrico (necesitan la altura del terreno)
 function obrasSobreRelieve(){const O=maker(),Bo=(col,a,b,m)=>O.box(col,a,b,'',m);
  const cerca=(p,r)=>[SI.J,SI.exit,SI.A,SI.B,SI.C,SI.D,[WS[0]+170,WS[1],WS[2]]].some(s=>Math.hypot(p[0]-s[0],p[2]-s[2])<r);
  for(const cm of TER.caminos){if(cm.w<20)continue;const P=cm.p,w=cm.w/2-1.2;
   for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],dx=b[0]-a[0],dz=b[2]-a[2],l=Math.hypot(dx,dz)||1,r=[-dz/l,dx/l];if(cerca(a,75))continue;
    for(const s of[-1,1]){const ex=a[0]+r[0]*(w+10)*s,ez=a[2]+r[1]*(w+10)*s,ha=alt(ex,ez);if(ha!=null&&ha>a[1]+3&&cm.n!=='rampa')continue;if(cm.n==='rampa'&&ha!=null&&ha>a[1]+1)continue;
-    const p0=[a[0]+r[0]*w*s,a[1],a[2]+r[1]*w*s],m=M.mul(M.T(p0[0],p0[1],p0[2]),M.mul(M.RY(Math.atan2(-dz,dx)),M.RZ(Math.atan((b[1]-a[1])/l))));
+    const wp=w+2.8,p0=[a[0]+r[0]*wp*s,a[1],a[2]+r[1]*wp*s],m=M.mul(M.T(p0[0],p0[1],p0[2]),M.mul(M.RY(Math.atan2(-dz,dx)),M.RZ(Math.atan((b[1]-a[1])/l))));
     Bo('#9a8b77',[0,-.6,-1.6],[l+.6,1.2,1.6],m);Bo('#a49580',[0,1.2,-.7],[l+.6,2.1,.7],m)}}}
  // correa del chancado al acopio, sobre caballetes
  const cin=(a,b,ancho)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],lh=Math.hypot(dx,dz),m=M.mul(M.T(a[0],a[1],a[2]),M.mul(M.RY(Math.atan2(-dz,dx)),M.RZ(Math.atan2(dy,lh)))),L=Math.hypot(lh,dy);
