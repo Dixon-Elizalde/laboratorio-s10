@@ -1171,6 +1171,13 @@ async function gunz(s){const bin=atob(s),u=new Uint8Array(bin.length);for(let i=
 function alturas(buf,n){const d=new Int16Array(buf),H=new Float32Array(n*n);for(let i=0;i<n;i++){let a=0;for(let j=0;j<n;j++){a+=d[i*n+j];H[i*n+j]=a/10}}return H}
 function alt(x,z){const H=TERR.H;if(!H)return null;const n=TER.n,fj=(x-TER.x0)/TER.dx,fi=(z-TER.z0)/TER.dz;if(fi<0||fj<0||fi>n-1||fj>n-1)return null;
  const i=Math.min(n-2,Math.floor(fi)),j=Math.min(n-2,Math.floor(fj)),u=fi-i,v=fj-j;return(H[i*n+j]*(1-v)+H[i*n+j+1]*v)*(1-u)+(H[(i+1)*n+j]*(1-v)+H[(i+1)*n+j+1]*v)*u}
+// los vehículos nunca quedan bajo el relieve: en algunos tramos (la rampa del rajo) el camino va más bajo que el terreno de 15 m.
+// Si el terreno bajo las ruedas está más alto que el camino, el vehículo va sobre el terreno y toma su pendiente.
+function sobreSuelo(q,half){if(!TERR.ready)return q;const ca=Math.cos(q.yaw)*half,sa=Math.sin(q.yaw)*half,gc=alt(q.p[0],q.p[2]),gf=alt(q.p[0]+ca,q.p[2]-sa),gb=alt(q.p[0]-ca,q.p[2]+sa);
+ if(gc==null||gf==null||gb==null)return q;const k=(gf-gb)/(2*half);let y=Math.max(gc,(gf+gb)/2);
+ for(const e of[-1.35,1.35]){const g=alt(q.p[0]+ca*e,q.p[2]-sa*e);if(g!=null&&g>y+k*half*e)y=g-k*half*e}   // las puntas del vehículo tampoco se entierran
+ if(y<=q.p[1]+.02)return q;
+ return{...q,p:[q.p[0],y,q.p[2]],pitch:Math.max(-.4,Math.min(.4,Math.atan(k)))}}
 function blurH(H,n,r){let A=Float32Array.from(H);const B=new Float32Array(n*n),w=2*r+1,cl=v=>v<0?0:v>n-1?n-1:v;
  for(let pass=0;pass<2;pass++){for(let i=0;i<n;i++){let s=0;for(let j=-r;j<=r;j++)s+=A[i*n+cl(j)];for(let j=0;j<n;j++){B[i*n+j]=s/w;s+=A[i*n+cl(j+r+1)]-A[i*n+cl(j-r)]}}
   for(let j=0;j<n;j++){let s=0;for(let i=-r;i<=r;i++)s+=B[cl(i)*n+j];for(let i=0;i<n;i++){A[i*n+j]=s/w;s+=B[cl(i+r+1)*n+j]-B[cl(i-r)*n+j]}}}return A}
@@ -1407,7 +1414,7 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
   if(cede){t.cede=(t.cede||0)+dt;if(t.cede<12)continue}else t.cede=0;
   t.u+=st}
  for(const t of TRK){
-  const q=enRuta(t.k,t.u);t.p=q.p;t.yaw=q.yaw;t.pitch=q.pitch;t.cargado=q.cargado;t.enRajo=q.enRajo;t.sf=q.sf;t.m=M.mul(M.mul(M.T(...q.p),M.RY(q.yaw)),M.RZ(q.pitch))}
+  const q=sobreSuelo(enRuta(t.k,t.u),4.5);t.p=q.p;t.yaw=q.yaw;t.pitch=q.pitch;t.cargado=q.cargado;t.enRajo=q.enRajo;t.sf=q.sf;t.m=M.mul(M.mul(M.T(...q.p),M.RY(q.yaw)),M.RZ(q.pitch))}
  if(am&&stopFire&&ph>=.12&&flewFire!==i&&!fast){flewFire=i;camPrev={vista,followId,goal:{t:cam.t.slice(),dist:cam.dist,yaw:cam.yaw,pitch:cam.pitch}};followId=am.camion;vista='seg';autoYaw=true;const fy=amT.yaw,ex=Math.cos(fy)+Math.sin(fy),ez=-Math.sin(fy)+Math.cos(fy);cam.goal={t:amT.p.slice(),dist:52,yaw:amT.enRajo?yawRajo(amT.p):Math.atan2(ex,ez),pitch:amT.enRajo?.5:.36};mark();tarjeta()}
  // cámara
  if(followId){const t=tByID(followId);if(!cam.goal)cam.goal={t:t.p.slice(),dist:cam.dist,yaw:null};cam.goal.t=[t.p[0],t.p[1]+3,t.p[2]];if(autoYaw&&t.enRajo){cam.goal.yaw=yawRajo(t.p);cam.goal.pitch=Math.max(cam.pitch,.45)}}
@@ -1429,10 +1436,8 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  {const d=BOT.d,tt=now/1000,push=.5-.5*Math.cos(tt*.8),lat=26*Math.sin(tt*.07),c=BOT.crest,p=[c[0]-d[0]*(16-9*push)-d[1]*lat,c[1],c[2]-d[1]*(16-9*push)+d[0]*lat];
   const m=M.mul(M.T(...p),M.RY(Math.atan2(-d[1],d[0])));for(const s of dozer)draw(s,m,s.col)}
  // vehículos de apoyo (aljibes y camionetas) y frentes de expansión
- for(const v of APOYO){if(playing)v.u+=v.v*Math.min(eff,2)*dt;const q=vaiven(v.C,v.u,1);
-  // las camionetas nunca quedan bajo el relieve (en algunos tramos el camino va más bajo que el terreno)
-  let yv=q.p[1];if(v.mod===livi&&TERR.ready){const ca=Math.cos(q.yaw)*2.2,sa=Math.sin(q.yaw)*2.2;for(const g of[alt(q.p[0],q.p[2]),alt(q.p[0]+ca,q.p[2]-sa),alt(q.p[0]-ca,q.p[2]+sa)])if(g!=null&&g>yv)yv=g}
-  const m=M.mul(M.mul(M.T(q.p[0],yv+(v.mod===livi?.2:0),q.p[2]),M.RY(q.yaw)),M.RZ(q.pitch));for(const s of v.mod)draw(s,m,s.col);
+ for(const v of APOYO){if(playing)v.u+=v.v*Math.min(eff,2)*dt;const q=sobreSuelo(vaiven(v.C,v.u,1),v.mod===aljibe?3.8:1.6);
+  const m=M.mul(M.mul(M.T(q.p[0],q.p[1]+(v.mod===livi?.2:0),q.p[2]),M.RY(q.yaw)),M.RZ(q.pitch));for(const s of v.mod)draw(s,m,s.col);
   if(night&&cam.dist<1500)for(const z of[-1,1])draw(unit,M.mul(m,M.mul(M.T(v.mod===aljibe?6.05:2.78,v.mod===aljibe?2.4:.98,v.mod===aljibe?z:z*.72),M.S(.2,.45,.6))),[1,.95,.75],2.5)}
  FRENTES.forEach((F,k)=>{const base=M.mul(M.mul(M.T(...F.pala.p),M.RY(F.pala.y)),M.S(1.35,1.35,1.35));for(const s of palaL)draw(s,base,s.col);const ang=playing?.5*(.5-.5*Math.cos(sw0*.7+k)):.25;for(const s of palaU)draw(s,M.mul(base,M.RY(ang)),s.col);
   const tm=M.mul(M.T(...F.camion.p),M.RY(F.camion.yaw));for(const s of truck)draw(s,tm,s.col);draw(unit,M.mul(tm,M.mul(M.T(-2.9,4.6,0),M.S(9.4,1.2,7.2))),ORE)});
