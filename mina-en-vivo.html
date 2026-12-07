@@ -200,7 +200,7 @@ details summary{cursor:pointer;font-weight:700;font-size:.84rem}
   <h1>Mina en vivo · personas con autonomía</h1>
   <p>Toda la mina funciona turno a turno sobre el relieve real de un rajo del norte de Chile: palas, perforadoras, camiones, rampa, chancado, botadero y taller. Cada persona hace su trabajo según dos barras, estrés y sueño. Muévelas y mira qué cambia en la mina y en los datos que llegan. Acércate a cualquier zona o sigue un camión mientras el resto sigue funcionando.</p>
  </div>
- <div class="stamp">Datos <b>simulados</b><br>Calibrado con hazards y OVCC <b>sep–nov 2026</b><br>Versión de prueba · <b>dic-2026</b><br><a href="index.html">← Laboratorio S10 en 3D</a></div>
+ <div class="stamp">Datos <b>simulados</b><br>Calibrado con hazards y OVCC <b>sep–nov 2026</b><br>Versión de prueba · <b>dic-2026</b><br><a href="index.html">← Laboratorio S10 en 3D</a><br><a href="#" id="bHtml" title="Un solo archivo que se abre en cualquier navegador, sin internet">↓ Descargar esta página (HTML)</a></div>
 </header>
 <section class="kpis" id="kpis" aria-label="Indicadores de la corrida"></section>
 <nav class="tabs" role="tablist" aria-label="Secciones">
@@ -851,6 +851,12 @@ async function bajarPeriodo(btn){const p=DT.lista.find(x=>kPer(x)===DT.per);if(!
   const nom=`Datos simulados Incendio ${F.archivo} - ${p.tramo==='Mes'?'mes '+p.et:p.et}`.replace(/[\\/:*?"<>|]/g,'-');
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nom+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
  catch(e){console.error(e);alertaDatos('No se pudo armar el Excel: '+(e.message||e))}finally{btn.disabled=false;btn.textContent=txt}}
+// descargar la página completa como un solo archivo .html (se abre en cualquier navegador, sin internet)
+$('bHtml').addEventListener('click',async e=>{e.preventDefault();const a=e.currentTarget,t=a.textContent;if(a.dataset.ocupado)return;a.dataset.ocupado=1;a.textContent='Preparando el archivo…';
+ try{if(!/^https?:$/.test(location.protocol))throw new Error('local');const html=await fetch(location.href.split('#')[0].split('?')[0],{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.text()});
+  const u=URL.createObjectURL(new Blob([html],{type:'text/html'})),d=document.createElement('a');d.href=u;d.download='mina-en-vivo.html';document.body.appendChild(d);d.click();d.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);a.textContent=t}
+ catch(err){a.textContent=location.protocol==='file:'?'Ya la tienes: es este mismo archivo':'No se pudo descargar, prueba de nuevo';setTimeout(()=>{a.textContent=t},4000)}
+ finally{delete a.dataset.ocupado}});
 function alertaDatos(t){const n=$('dNote');if(n)n.textContent=t}
 $('dTramo').innerHTML=TRAMOS.map(t=>`<button data-t="${t[0]}" aria-pressed="${t[0]===DT.tramo}">${t[0]}</button>`).join('');
 $('dTramo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;DT.tramo=b.dataset.t;for(const x of $('dTramo').children)x.setAttribute('aria-pressed',x===b);renderDatos()});
