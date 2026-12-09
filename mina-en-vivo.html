@@ -320,7 +320,7 @@ details summary{cursor:pointer;font-weight:700;font-size:.84rem}
  <p class="small">Misma falla simulada; el resultado de la inspección se fija solo para comparar los dos recorridos.</p>
  <div class="npca"><button type="button" id="npcDetecta">Caso A · detecta fuga</button><button type="button" id="npcOmite">Caso B · no detecta</button><button type="button" id="npcPaso" disabled>Ver inspección</button></div>
  <ul class="npclog" id="npcEventos"></ul>
- <button type="button" id="npcCsv">Descargar decisiones (CSV)</button>
+ <button type="button" id="npcCsv">Descargar decisiones y eventos (CSV)</button>
 </section>
 
    <section class="card" aria-labelledby="pT"><h2 id="pT">Personas <span class="tag">estrés · sueño</span></h2>
@@ -478,13 +478,13 @@ let NPC_DEMO=null;
 
 const ROLES=['mant','op','sup'];
 const CC=['PC01','PC02','PC04','MC01','MC02'];
-const AFEX_FALLAS=['sin percutor','actuador desconectado','difusor desalineado'];
+const FALLAS_SUPRESOR=['sin percutor','actuador desconectado','difusor desalineado'];
 const FUGAS=['turbo','escape','línea hidráulica','línea de combustible'];
 const TXT={
- afex:[['Botellín AFEX sin percutor {c}','Durante el chequeo pre-uso del camión {c} se detecta botellín del sistema AFEX sin percutor, quedando el sistema de supresión sin capacidad de activación.','AFEX cylinder without firing pin on truck {c}'],
-       ['Actuador manual AFEX desconectado {c}','En inspección de pre-uso del CAEX {c} el operador detecta el actuador manual del sistema contra incendio desconectado en cabina.','Manual AFEX actuator disconnected on truck {c}'],
+ afex:[['Botellín del supresor sin percutor {c}','Durante el chequeo pre-uso del camión {c} se detecta botellín del sistema de supresión sin percutor, quedando el sistema de supresión sin capacidad de activación.','Fire-suppression cylinder without firing pin on truck {c}'],
+       ['Actuador manual del supresor desconectado {c}','En inspección de pre-uso del CAEX {c} el operador detecta el actuador manual del sistema contra incendio desconectado en cabina.','Manual fire-suppression actuator disconnected on truck {c}'],
        ['Sistema supresor descargado {c}','Al iniciar el turno se detecta que el sistema de supresión de incendio del camión {c} se encuentra descargado, sin registro de la mantención previa.','Fire suppression system discharged on truck {c}'],
-       ['Difusor AFEX mal dirigido {c}','Se observa difusor del sistema contra incendio del camión {c} desalineado, sin apuntar al compartimiento del motor.','AFEX nozzle misaligned on truck {c}']],
+       ['Difusor del supresor mal dirigido {c}','Se observa difusor del sistema contra incendio del camión {c} desalineado, sin apuntar al compartimiento del motor.','Fire-suppression nozzle misaligned on truck {c}']],
  fuga:[['Fuga de aceite cerca del turbo {c}','En revisión del camión {c} se detecta fuga de aceite en zona del turbo, con riesgo de contacto con superficie caliente.','Oil leak near turbo on truck {c}'],
        ['Fuga hidráulica en camión {c}','Se detecta manguera hidráulica con filtración en el camión {c}, cercana al sistema de escape.','Hydraulic leak near exhaust on truck {c}'],
        ['Fuga de combustible {c}','Durante el pre-uso del CAEX {c} se observa goteo de combustible en línea de alimentación del motor.','Fuel leak on truck {c}']],
@@ -535,7 +535,10 @@ function npcIgnicion(S,T,c,hazard,det,F,L){const R=S.R,t=T.t;
 
 function npcHayAjustes(c){return c.meta!=null||c.cola!==0||Object.keys(c.personas).length!==0}
 // Un solo motor para el turno abierto, Monte Carlo y FY27. Los casos guiados tienen guion propio.
-const NPC_PREUSO=[1,6,17], NPC_SUP=[10,11], NPC_MEC_FUGA=6, NPC_MEC_AFEX=7;
+const NPC_PREUSO=[1,6,17], NPC_SUP=[10,11], NPC_MEC_FUGA=6, NPC_MEC_SUPRESOR=7;
+// La hora reportada sigue el orden efectivo del motor: primero ignición, luego OVCC.
+ // Se conserva la fase de evaluación .65 del perfil para no recalibrar el modelo.
+const PH_OVCC=.96;
 const NPC_FACTOR_NEUTRO={det:1,rep:1,error:1};
 const npcProb=x=>npcBound(x,0,1);
 const npcPTaller=(det,F,f)=>npcProb(.9*det*F.detTaller*f.det);
@@ -554,7 +557,7 @@ function pasoCalibrado(S,base,opt){opt=opt||{};const R=S.R,t=S.t,noche=t%2===1,f
   if(!memo.has(k))memo.set(k,npcFactor(N,id,ph));
   return memo.get(k);
  };
- const fmFuga=factor(NPC_MEC_FUGA,.34),fmAfex=factor(NPC_MEC_AFEX,.38);
+ const fmFuga=factor(NPC_MEC_FUGA,.34),fmAfex=factor(NPC_MEC_SUPRESOR,.38);
  const fOvcc=N?npcFactorOVCC(N):1;
  const T={npc:N,retenciones:[],t,fecha,turno:noche?'Noche':'Día',semana,taller:[],preuso:[],nuevos:[],amagos:[],hazards:[],ovcc:[],niveles:L,efectos:F};
  const hazard=(cc,tipo,camion,clase,pl,ph=.50)=>{const ev=S.nev,x=pick(R,TXT[tipo]),contr=R()<P.contratista;clase=clase||'Hazard';
@@ -575,7 +578,7 @@ function pasoCalibrado(S,base,opt){opt=opt||{};const R=S.R,t=S.t,noche=t%2===1,f
    rastro(NPC_MEC_FUGA,.34,c,'Diagnóstico en taller','PC01',p,ok,reg.fuga_reportada?'Hazard PC01':'Sin reporte',ok?'Repara la fuga dentro del turno':'No detecta la fuga',ref)}
   if(c.afex){const p=npcPTaller(det,F,fmAfex),ok=R()<p;
    if(ok){reg.afex_reparado=true;limpiar(c,'afex')}else c.afex_tal++;
-   rastro(NPC_MEC_AFEX,.38,c,'Verificación en taller','MC01',p,ok,'Sin reporte',ok?'Repara el supresor':'No detecta la falla del supresor')}
+   rastro(NPC_MEC_SUPRESOR,.38,c,'Verificación en taller','MC01',p,ok,'Sin reporte',ok?'Repara el supresor':'No detecta la falla del supresor')}
   if(!c.afex&&R()<npcProb(P.p_afex_mant*err*F.errMant*fmAfex.error)){nueva(c,'afex','descargado');c.origen='mantención';reg.afex_descargado=true}
   T.taller.push(reg)}
  // 2. pre-uso y 3. operación
@@ -589,7 +592,7 @@ function pasoCalibrado(S,base,opt){opt=opt||{};const R=S.R,t=S.t,noche=t%2===1,f
    }else c[k+'_pre']++;
    rastro(insp,.23,c,tipo,cc,p,ok,rep?'Hazard '+cc:'Sin reporte',ok?'Retiene el CAEX y corrige la condición dentro del turno':'La condición pasa inadvertida; sigue disponible',ref);
   }
-  if(!c.afex&&R()<P.p_afex_esp*err){nueva(c,'afex',pick(R,AFEX_FALLAS));c.origen='operación';T.nuevos.push({camion:c.id,tipo:'afex',detalle:c.afex})}
+  if(!c.afex&&R()<P.p_afex_esp*err){nueva(c,'afex',pick(R,FALLAS_SUPRESOR));c.origen='operación';T.nuevos.push({camion:c.id,tipo:'afex',detalle:c.afex})}
   if(!c.fuga&&R()<P.p_fuga*err){nueva(c,'fuga',pick(R,FUGAS));T.nuevos.push({camion:c.id,tipo:'fuga',detalle:c.fuga})}
   if(c.fuga&&R()<P.p_ignicion*(c.fuga==='turbo'||c.fuga==='escape'?1.5:1))npcIgnicion(S,T,c,hazard,det,F,L);}
  // 4. otros hazards del riesgo (también dependen de que alguien los reporte)
@@ -602,11 +605,11 @@ function pasoCalibrado(S,base,opt){opt=opt||{};const R=S.R,t=S.t,noche=t%2===1,f
   const pOvcc=npcPOvcc(F,fs);let detecto=null;if(tenia&&enviado&&R()<pOvcc){detecto=falla;limpiar(cam,falla);if(!noIdx.includes(2))no++}else if(tenia)cam[falla+'_ovcc']++;
   const ref=opt.registrar?idOvcc(fecha,S.nact):'';
   if(trazar){
-   if(detecto)retener(cam,id,.65);
-   rastro(id,.65,cam,'Verificación de supervisión',cc,tenia&&enviado?pOvcc:null,tenia&&enviado?!!detecto:null,enviado?'OVCC enviada':'OVCC en borrador',detecto?'Detecta la condición y retiene el CAEX':enviado?'Envía verificación':'Deja verificación en borrador',ref);
+   if(detecto)retener(cam,id,PH_OVCC);
+   rastro(id,PH_OVCC,cam,'Verificación de supervisión',cc,tenia&&enviado?pOvcc:null,tenia&&enviado?!!detecto:null,enviado?'OVCC enviada':'OVCC en borrador',detecto?'Detecta la condición y retiene el CAEX':enviado?'Envía verificación':'Deja verificación en borrador',ref);
   }
-  S.acc.ovcc++;T.ovcc.push({control:cc,camion:cam.id,enviado,respuestas:enviado?nq:0,no:enviado?no:0,detecto});
-  if(opt.registrar){const Q=S.Q;S.ovccFilas.push({t,ph:.65,ref,persona:NPC_CREW[id].id,act:S.nact++,fecha,turno:T.turno,cc,camion:cam.id,enviado,nq,noIdx,detecto,sup:1+Math.floor(Q()*8),contr:Q()<.6,taller:(cc==='PC04'||cc==='PC01')&&Q()<.6})}}}
+  S.acc.ovcc++;T.ovcc.push({ph:PH_OVCC,control:cc,camion:cam.id,enviado,respuestas:enviado?nq:0,no:enviado?no:0,detecto});
+  if(opt.registrar){const Q=S.Q;S.ovccFilas.push({t,ph:PH_OVCC,ref,persona:NPC_CREW[id].id,act:S.nact++,fecha,turno:T.turno,cc,camion:cam.id,enviado,nq,noIdx,detecto,sup:1+Math.floor(Q()*8),contr:Q()<.6,taller:(cc==='PC04'||cc==='PC01')&&Q()<.6})}}}
  // estado real de la flota al cierre del turno
  T.flota={afex:S.flota.filter(c=>c.afex).map(c=>[c.id,c.afex]),fuga:S.flota.filter(c=>c.fuga).map(c=>[c.id,c.fuga])};
  const ids=new Set(enTaller.map(c=>c.id));T.expo=T.flota.afex.filter(a=>!ids.has(a[0])).length;
@@ -664,7 +667,7 @@ function pasoAjustado(S,base,opt){const R=S.R,t=S.t,noche=t%2===1,fecha=fechaTur
    }else{c[k+'_pre']++;d.accion='La condición pasa inadvertida; sigue disponible'}
   }
   if(c.retenido)continue;
-  if(!fixture&&!c.afex&&R()<P.p_afex_esp*err){nueva(c,'afex',pick(R,AFEX_FALLAS));c.origen='operación';T.nuevos.push({camion:c.id,tipo:'afex',detalle:c.afex})}
+  if(!fixture&&!c.afex&&R()<P.p_afex_esp*err){nueva(c,'afex',pick(R,FALLAS_SUPRESOR));c.origen='operación';T.nuevos.push({camion:c.id,tipo:'afex',detalle:c.afex})}
   if(!fixture&&!c.fuga&&R()<P.p_fuga*err){nueva(c,'fuga',pick(R,FUGAS));T.nuevos.push({camion:c.id,tipo:'fuga',detalle:c.fuga})}
   if(!fixture&&c.fuga&&R()<P.p_ignicion*(c.fuga==='turbo'||c.fuga==='escape'?1.5:1))npcIgnicion(S,T,c,hazard,det,F,L);
  }
@@ -676,12 +679,12 @@ function pasoAjustado(S,base,opt){const R=S.R,t=S.t,noche=t%2===1,fecha=fechaTur
   const cam=pick(R,S.flota),id=npcId(cam,[10,11],t),Fs=npcFactor(N,id,.65),enviado=R()<Math.min(1,.85*Fs.rep),falla={MC01:'afex',PC01:'fuga'}[cc],tenia=!!(falla&&cam[falla]),nq=P.preguntas[cc];
   let no=0;const noIdx=[];for(let q=0;q<nq;q++)if(R()<P.no_base[cc]){no++;noIdx.push(q)}
   let detecto=null;const d=tenia&&enviado?npcChequeo(N,id,.65,cam,'Verificación de supervisión',cc,.9*F.detOvcc*Fs.det,R()):null;
-  if(d?.detectado){detecto=falla;if(!noIdx.includes(2))no++;if(!cam.retenido)cam.retenido={t,ph:.65,id};d.accion='Detecta la condición y retiene el CAEX'}else if(tenia)cam[falla+'_ovcc']++;
+  if(d?.detectado){detecto=falla;if(!noIdx.includes(2))no++;if(!cam.retenido)cam.retenido={t,ph:PH_OVCC,id};d.accion='Detecta la condición y retiene el CAEX'}else if(tenia)cam[falla+'_ovcc']++;
   const ref=opt.registrar?idOvcc(fecha,S.nact):'';
-  if(!d)N.reg.push({id,ref,ph:.65,camion:cam.id,tarea:'Verificación de supervisión',cc,registro:enviado?'OVCC enviada':'OVCC en borrador',accion:enviado?'Envía verificación':'Deja verificación en borrador'});
-  else{d.registro='OVCC enviada';d.ref=ref;}
-  S.acc.ovcc++;T.ovcc.push({control:cc,camion:cam.id,persona:NPC_CREW[id].id,enviado,respuestas:enviado?nq:0,no:enviado?no:0,detecto});
-  if(opt.registrar){const Q=S.Q;S.ovccFilas.push({t,ph:.65,ref,persona:NPC_CREW[id].id,act:S.nact++,fecha,turno:T.turno,cc,camion:cam.id,enviado,nq,noIdx,detecto,sup:1+Math.floor(Q()*8),contr:Q()<.6,taller:(cc==='PC04'||cc==='PC01')&&Q()<.6})}}}
+  if(!d)N.reg.push({id,ref,ph:PH_OVCC,camion:cam.id,tarea:'Verificación de supervisión',cc,registro:enviado?'OVCC enviada':'OVCC en borrador',accion:enviado?'Envía verificación':'Deja verificación en borrador'});
+  else{d.registro='OVCC enviada';d.ref=ref;d.ph=PH_OVCC;}
+  S.acc.ovcc++;T.ovcc.push({ph:PH_OVCC,control:cc,camion:cam.id,persona:NPC_CREW[id].id,enviado,respuestas:enviado?nq:0,no:enviado?no:0,detecto});
+  if(opt.registrar){const Q=S.Q;S.ovccFilas.push({t,ph:PH_OVCC,ref,persona:NPC_CREW[id].id,act:S.nact++,fecha,turno:T.turno,cc,camion:cam.id,enviado,nq,noIdx,detecto,sup:1+Math.floor(Q()*8),contr:Q()<.6,taller:(cc==='PC04'||cc==='PC01')&&Q()<.6})}}}
  T.retenciones=S.flota.filter(c=>c.retenido&&!enTaller.includes(c)).map(c=>({camion:c.id,ph:c.retenido.t<t?0:c.retenido.ph,id:c.retenido.id}));
  N.reg.sort((a,b)=>a.ph-b.ph);
  // estado de la flota al cierre del turno
@@ -719,21 +722,31 @@ const PRESETS=[
  {t:'Semana de turnos de noche',v:{mant:[15,65],op:[15,75],sup:[10,55]}},
  {t:'Presión por producción',v:{mant:[75,25],op:[65,20],sup:[85,15]}},
  {t:'Cansados y presionados',v:{mant:[75,70],op:[70,80],sup:[80,60]}}];
-const CNOM={PC01:'Mantención de sistemas críticos',PC02:'Monitoreo y alarmas',PC04:'Trabajo en caliente',MC01:'Supresor (AFEX)',MC02:'Respuesta y escape'};
+const CNOM={PC01:'Mantención de sistemas críticos',PC02:'Monitoreo y alarmas',PC04:'Trabajo en caliente',MC01:'Sistema de supresión',MC02:'Respuesta y escape'};
 let seedRun=1,SIM,TS=[],cur=.3,lastIdx=-1,playing=false,speed=4,stopFire=true,shown=new Set();
 let onTurnHook=()=>{},resetHook=()=>{},demoTerminada=false;
 
 function generar(){if(NPC_DEMO&&TS.length>=2)return false;const T=paso(SIM,BASE,{visual:true,registrar:true,demo:NPC_DEMO});T.acum=JSON.parse(JSON.stringify(SIM.acc));T.base=JSON.parse(JSON.stringify(BASE));TS.push(T);return true}
-function nuevaCorrida(seed){demoTerminada=false;if(!NPC_DEMO)slSeed=seed;seedRun=seed;SIM=crearSim(seed);TS=[];generar();cur=.3;lastIdx=-1;shown.clear();hideCard();setPlay(false);resetHook();panels(0);buildStrip();if(npcSel.options.length)npcTurno()}
+function nuevaCorrida(seed){demoTerminada=false;if(!NPC_DEMO)slSeed=seed;seedRun=seed;SIM=crearSim(seed);TS=[];generar();cur=NPC_DEMO?.055:.3;lastIdx=-1;shown.clear();hideCard();setPlay(false);resetHook();panels(0);buildStrip();if(npcSel.options.length)npcTurno()}
 
 // ---------- indicadores de arriba ----------
-function kpis(i){const T=TS[i],A=T.acum,nA=T.flota.afex.length,nF=T.flota.fuga.length;
+const FASES_UI=[.23,.34,.38,.4,.5,.55,.92,PH_OVCC,1];
+const visibleFase=(fase,ph)=>fase<=ph+1e-9;
+const amagosEnFase=(T,ph)=> T.amagos.filter(a=>visibleFase(a.ph,ph));
+function faseVista(){return demoTerminada?1:Math.min(1,cur-Math.floor(cur))}
+function kpis(i,ph=faseVista()){const T=TS[i],prev=TS[i-1],B=prev?.acum;
+ const completos=ph>=1,flota=completos?T.flota:prev?.flota;
+ const nA=flota?.afex.length??0,nF=flota?.fuga.length??0;
+ const hz=T.hazards.filter(h=>visibleFase(h.ph,ph)),am=amagosEnFase(T,ph),ov=T.ovcc.filter(o=>visibleFase(o.ph,ph));
+ const cuenta=k=>(B?.hzCC[k]??0)+hz.filter(h=>h.control===k).length;
+ const A={reportados:(B?.hazards??0)+(B?.nm??0)+hz.length,expo:(completos?T.acum.expo:(B?.expo??0)),
+  amagos:(B?.amagos??0)+am.length,supFalla:(B?.supFalla??0)+am.filter(a=>!a.supresor_ok).length,ovcc:(B?.ovcc??0)+ov.length};
  const avg=k=>Math.round((T.niveles.mant[k]+T.niveles.op[k]+T.niveles.sup[k])/3);
  const k=[
   ['Semana',`${T.semana} de 52`,`${dow(T.fecha)} ${fdate(T.fecha)} · turno ${T.turno.toLowerCase()}`],
-  ['Eventos reportados',A.hazards+A.nm,`MC01 ${A.hzCC.MC01} · PC01 ${A.hzCC.PC01} · otros ${A.hzCC.PC04+A.hzCC.MC02+A.hzCC.PC02}`],
-  ['Fallas que nadie ve',nA+nF,`${plural(nA,'supresor','supresores')} · ${plural(nF,'fuga','fugas')}`,Math.min(1,(nA+nF)/8),'#ff7b72'],
-  ['Turnos con supresor malo',A.expo,'camión-turnos operando con falla'],
+  ['Eventos reportados',A.reportados,`MC01 ${cuenta('MC01')} · PC01 ${cuenta('PC01')} · otros ${cuenta('PC04')+cuenta('MC02')+cuenta('PC02')}`],
+  ['Fallas que nadie ve',flota?nA+nF:'—',flota?`${plural(nA,'supresor','supresores')} · ${plural(nF,'fuga','fugas')} · último cierre`:'Sin turnos cerrados',Math.min(1,(nA+nF)/8),'#ff7b72'],
+  ['Turnos con supresor malo',A.expo,'camión-turnos cerrados con falla'],
   ['Amagos e incendios',A.amagos,`supresor no funcionó: ${A.supFalla}`],
   ['OVCC hechas',A.ovcc,'observaciones de supervisión'],
   ['Estrés promedio',avg('e'),'de 100, este turno',avg('e')/100,'#f0a860'],
@@ -741,26 +754,27 @@ function kpis(i){const T=TS[i],A=T.acum,nA=T.flota.afex.length,nF=T.flota.fuga.l
  $('kpis').innerHTML=k.map(x=>`<div class="kpi"><div class="lab">${x[0]}</div><div class="val">${esc(x[1])}</div><div class="sub">${esc(x[2])}</div>${x[3]!=null?`<div class="bar"><i style="width:${Math.round(x[3]*100)}%;background:${x[4]}"></i></div>`:''}</div>`).join('')}
 
 // ---------- texto de cada turno ----------
-function logLines(T){const L=[],add=(t,c)=>L.push({t,c:c||''}),n=T.niveles,C=T.conducta||{};
+function logLines(T,ph=1){const L=[],add=(t,c,m=0)=>L.push({t,c:c||'',m}),n=T.niveles,C=T.conducta||{};
  add(`Personas: mantención estrés ${n.mant.e} · sueño ${n.mant.s}; operación ${n.op.e} · ${n.op.s}; supervisión ${n.sup.e} · ${n.sup.s}.`,'ppl');
  if(C.mantApurado)add('La mantención trabaja apurada: revisa el supresor a la rápida.','ppl');
  if(C.mantCansado)add('La mantención está cansada: revisa más lento y ve menos.','ppl');
  if(C.opMedias)add('Operadores con sueño: varios pre-usos quedan a medias.','ppl');
  if(C.supOficina)add('Con la presión por producción, la supervisión no sale a terreno este turno.','ppl');
- if(T.retenciones.length)add(`Fuera de servicio por inspección: ${T.retenciones.map(r=>r.camion).join(', ')}.`,'warn');
+ const ret=T.retenciones.filter(r=>visibleFase(r.ph,ph));
+ for(const r of ret)add(`Fuera de servicio por inspección: ${r.camion}.`,'warn',r.ph);
  add(`Entran a mantención el ${T.taller.map(r=>r.camion).join(' y el ')}.`);
  for(const r of T.taller){
-  if(r.fuga_encontrada)add(`El mantenedor encuentra una fuga en el ${r.camion}`+(r.fuga_reportada?' y la reporta (hazard PC01).':' y la repara, pero no la reporta.'),'ok');
-  else if(r.llega_con.includes('fuga'))add(`La mantención no ve la fuga que trae el ${r.camion}.`,'hid');
-  if(r.afex_reparado)add(`El mantenedor encuentra el supresor del ${r.camion} con falla y lo repara.`,'ok');
-  else if(r.llega_con.includes('afex'))add(`La mantención no ve la falla del supresor del ${r.camion}.`,'hid');
-  if(r.afex_descargado)add(`La mantención deja el supresor del ${r.camion} descargado, sin registro ni alerta.`,'bad')}
- for(const p of T.preuso)add(`El operador del ${p.camion} detecta en el pre-uso ${p.tipo==='afex'?`el supresor con falla (${p.detalle})`:`una fuga en ${art(p.detalle)}`}`+(p.reportado?' y lo reporta.':', pero no lo reporta.'),'ok');
- for(const x of T.nuevos)add(x.tipo==='afex'?`Sin que nadie lo vea, el supresor del ${x.camion} queda con falla (${x.detalle}).`:`Sin que nadie lo vea, aparece una fuga en ${art(x.detalle)} del ${x.camion}.`,'hid');
- const ov=T.ovcc.filter(o=>o.enviado);if(T.ovcc.length)add(`Supervisión: ${plural(T.ovcc.length,'OVCC','OVCC')} (${ov.length} enviadas)`+(T.ovcc.some(o=>o.detecto)?'; una encuentra una falla y se corrige.':'.'),T.ovcc.some(o=>o.detecto)?'ok':'');
- for(const h of T.hazards)if(['PC04','MC02','PC02'].includes(h.control))add(`Hazard reportado (${h.control}): ${h.titulo}.`);
- for(const a of T.amagos)add(`${a.supresor_ok?'Amago':'Incendio'} en el ${a.camion}: `+(a.supresor_ok?'el supresor lo apaga.':a.resultado.startsWith('S10')?'el supresor no funciona y el operador queda atrapado (S10).':a.autonomo?'el supresor no funciona; CAEX autónomo detenido, sin persona expuesta.':'el supresor no funciona y el operador escapa.'),a.supresor_ok?'warn':'bad');
- return L}
+  if(visibleFase(.34,ph)&&r.fuga_encontrada)add(`El mantenedor encuentra una fuga en el ${r.camion}`+(r.fuga_reportada?' y la reporta (hazard PC01).':' y la repara, pero no la reporta.'),'ok',0.34);
+  else if(visibleFase(.34,ph)&&r.llega_con.includes('fuga'))add(`La mantención no ve la fuga que trae el ${r.camion}.`,'hid',0.34);
+  if(visibleFase(.38,ph)&&r.afex_reparado)add(`El mantenedor encuentra el supresor del ${r.camion} con falla y lo repara.`,'ok',0.38);
+  else if(visibleFase(.38,ph)&&r.llega_con.includes('afex'))add(`La mantención no ve la falla del supresor del ${r.camion}.`,'hid',0.38);
+  if(visibleFase(.4,ph)&&r.afex_descargado)add(`La mantención deja el supresor del ${r.camion} descargado, sin registro ni alerta.`,'bad',0.4)}
+ if(visibleFase(.23,ph))for(const p of T.preuso)add(`El operador del ${p.camion} detecta en el pre-uso ${p.tipo==='afex'?`el supresor con falla (${p.detalle})`:`una fuga en ${art(p.detalle)}`}`+(p.reportado?' y lo reporta.':', pero no lo reporta.'),'ok',0.23);
+ if(visibleFase(.55,ph))for(const x of T.nuevos)add(x.tipo==='afex'?`Sin que nadie lo vea, el supresor del ${x.camion} queda con falla (${x.detalle}).`:`Sin que nadie lo vea, aparece una fuga en ${art(x.detalle)} del ${x.camion}.`,'hid',0.55);
+ const ov=T.ovcc.filter(o=>visibleFase(o.ph,ph)),enviadas=ov.filter(o=>o.enviado),detectada=ov.some(o=>o.detecto);if(ov.length)add(`Supervisión: ${ov.length} OVCC (${enviadas.length} enviadas)`+(detectada?'; se detecta al menos una falla y se corrige.':'.'),detectada?'ok':'',PH_OVCC);
+ for(const h of T.hazards)if(visibleFase(h.ph,ph)&&['PC04','MC02','PC02'].includes(h.control))add(`Hazard reportado (${h.control}): ${h.titulo}.`,'',h.ph);
+ for(const a of amagosEnFase(T,ph))add(`${a.supresor_ok?'Amago':'Incendio'} en el ${a.camion}: `+(a.supresor_ok?'el supresor lo apaga.':a.resultado.startsWith('S10')?'el supresor no funciona y el operador queda atrapado (S10).':a.autonomo?'el supresor no funciona; CAEX autónomo detenido, sin persona expuesta.':'el supresor no funciona y el operador escapa.'),a.supresor_ok?'warn':'bad',a.ph);
+ return L.sort((a,b)=>a.m-b.m)}
 
 const tlabel=i=>i==null||!TS[i]?'antes del inicio':`${fdate(TS[i].fecha).slice(0,5)}, turno ${TS[i].turno.toLowerCase()}`;
 function miss(p,t,o,g){const x=[p&&plural(p,'pre-uso','pre-usos'),t&&plural(t,'mantención','mantenciones'),o&&plural(o,'OVCC','OVCC')].filter(Boolean);return x.length?x.join(', ').replace(/, ([^,]*)$/,' y $1')+` pasaron sin ${g}`:'ninguna revisión alcanzó a pasar por el camión'}
@@ -770,10 +784,12 @@ function cardHTML(i,a){const T=TS[i],F=efectos(a.niveles),n=a.niveles;
  const l2=a.supresor==='operativo'?(a.supresor_ok?'<b>MC01 Supresor:</b> estaba operativo y funcionó.':'<b>MC01 Supresor:</b> estaba cargado, pero no se activó (en el modelo pasa 3 de cada 100 veces).'):`<b>MC01 Supresor:</b> ${esc(a.supresor)} desde el ${tlabel(a.afex_desde)}; ${a.origen==='mantención'?'lo dejó así una mantención':'se dañó en operación'} y ${miss(a.afex_pre,a.afex_tal,a.afex_ovcc,'verlo')}.`;
  const l3=a.autonomo?'<li><b>MC02:</b> sin evacuación de cabina; el CAEX es autónomo y en este caso no hay personas expuestas.</li>':a.supresor_ok?'':`<li><b>MC02 Escape:</b> ${a.resultado.startsWith('S10')?'el operador no logró salir.':'el operador bajó por la escalera y se alejó.'} Con su sueño en ${n.op.s}, escapa ${a.p_escape} de cada 100 veces.</li>`;
  const l4=`<b>Valores base por equipo (sin factores NPC individuales):</b> el pre-uso veía ${Math.round(80*F.detPre)} de cada 100 fallas (normal 80) y la mantención ${Math.round(90*F.detTaller)} de cada 100 (normal 90); la supervisión hacía ${Math.round(100*F.ovcc)} de cada 100 OVCC.`;
- return `<h3>${a.supresor_ok?'Amago':'Incendio'} en el ${a.camion}</h3><p class="small">${dow(T.fecha)} ${fdate(T.fecha)}, turno ${T.turno.toLowerCase()}, semana ${T.semana}</p><p class="res">${res}</p><ol><li>${l1}</li><li>${l2}</li>${l3}<li>${l4}</li></ol><button id="bGo">Seguir</button>`}
+ return `<h3>${a.supresor_ok?'Amago':'Incendio'} en el ${a.camion}</h3><p class="small">${fdate(fechaHoraLocal(T.fecha,T.turno,a.ph).fecha)} · ${relojTurno(T.turno,a.ph)} · turno ${T.turno.toLowerCase()} · semana ${T.semana}</p><p class="res">${res}</p><ol><li>${l1}</li><li>${l2}</li>${l3}<li>${l4}</li></ol><button id="bGo">Seguir</button>`}
 
-function panels(i){const T=TS[i];kpis(i);
- $('log').innerHTML=logLines(T).map(l=>`<li class="${l.c}">${esc(l.t)}</li>`).join('');
+let previoPanel=null,previaFase=-1;
+function panels(i){const T=TS[i],ph=faseVista(),fase=FASES_UI.filter(q=>visibleFase(q,ph)).length;
+ if(previoPanel===T&&previaFase===fase)return;previoPanel=T;previaFase=fase;kpis(i,ph);
+ $('log').innerHTML=logLines(T,ph).map(l=>`<li class="${l.c}">${esc(l.t)}</li>`).join('');
  $('logTag').textContent=`${fdate(T.fecha).slice(0,5)} · ${T.turno}`;
  for(const e of document.querySelectorAll('#strip [data-col]'))e.classList.toggle('cur',+e.dataset.col===T.semana);
  $('bNext').disabled=!!NPC_DEMO}
@@ -784,15 +800,16 @@ function semanas(){const W=[];for(const T of TS){const w=W[T.semana-1]||(W[T.sem
  w.hz+=T.hazards.length;w.ocultas+=T.flota.afex.length+T.flota.fuga.length;T.amagos.forEach(a=>w.fires.push({i:T.t,a}))}return W}
 let stripWeeks=-1;
 function buildStrip(){const W=semanas();stripWeeks=W.length;
+ if(NPC_DEMO&&!demoTerminada){$('strip').innerHTML='<p class="small">El resumen aparece al terminar la demostración guiada.</p>';return}
  const cell=(w,v,col)=>`<td data-col="${w.semana}" style="${col?`background:${col}`:''}">${v}</td>`;
  const heat=(v,c)=>`rgba(${c},${.12+.6*Math.min(1,v/100)})`;
- let h='<table><thead><tr><th scope="col">Semana</th>'+W.map(w=>`<th scope="col" data-col="${w.semana}"><button data-w="${w.semana}" aria-label="Volver a la semana ${w.semana}">${w.semana}</button></th>`).join('')+'</tr></thead><tbody>';
+ let h='<table><thead><tr><th scope="col">Semana</th>'+W.map(w=>`<th scope="col" data-col="${w.semana}">${NPC_DEMO?w.semana:`<button data-w="${w.semana}" aria-label="Volver a la semana ${w.semana}">${w.semana}</button>`}</th>`).join('')+'</tr></thead><tbody>';
  h+='<tr><th scope="row">Estrés</th>'+W.map(w=>{const v=Math.round(w.e/w.n);return cell(w,v,heat(v,'240,168,96'))}).join('')+'</tr>';
  h+='<tr><th scope="row">Sueño</th>'+W.map(w=>{const v=Math.round(w.s/w.n);return cell(w,v,heat(v,'122,167,255'))}).join('')+'</tr>';
  h+='<tr><th scope="row">Eventos</th>'+W.map(w=>cell(w,w.hz)).join('')+'</tr>';
  h+='<tr><th scope="row">Fallas ocultas</th>'+W.map(w=>{const v=w.ocultas/w.n;return cell(w,num(v,1),`rgba(255,90,78,${Math.min(.75,v/8)})`)}).join('')+'</tr>';
  h+='<tr><th scope="row">Amagos</th>'+W.map(w=>`<td data-col="${w.semana}">${w.fires.map(f=>`<button data-t="${f.i}" aria-label="Amago en el ${f.a.camion}">${f.a.supresor_ok?'●':f.a.resultado.startsWith('S10')?'✖':'▲'}</button>`).join('')}</td>`).join('')+'</tr>';
- $('strip').innerHTML=h+'</tbody></table><p class="small" style="margin:4px 0 0">Promedio de cada semana. Fallas ocultas: camiones operando con el supresor con falla o con una fuga que nadie ha reportado. Amagos: ● el supresor lo apagó, ▲ falló y el operador escapó, ✖ S10 completo. Clic en una semana para volver a verla.</p>';
+ $('strip').innerHTML=h+'</tbody></table><p class="small" style="margin:4px 0 0">Promedio de cada semana. Fallas ocultas: camiones operando con el supresor con falla o con una fuga que nadie ha reportado. Amagos: ● el supresor lo apagó, ▲ falló y el operador escapó, ✖ S10 completo. '+(NPC_DEMO?'':'Clic en una semana para volver a verla.')+'</p>';
  const T=TS[Math.floor(cur)];for(const e of document.querySelectorAll('#strip [data-col]'))e.classList.toggle('cur',+e.dataset.col===T.semana)}
 
 // ---------- personas ----------
@@ -883,32 +900,48 @@ const SPEEDS=[1,4,16,64];
 // «Tiempo real»: el reloj avanza 1 s por segundo (un turno de 12 h dura 12 h) y los equipos se mueven a su velocidad real
 const REAL=D/43200;
 $('speed').innerHTML=SPEEDS.map(s=>`<button data-s="${s}" aria-pressed="${s===speed}">×${s}</button>`).join('')+`<button data-s="${REAL}" aria-pressed="false" title="Todo a la velocidad de la realidad">Tiempo real</button>`;
-function notaVelocidad(){const n=$('spNota');if(n)n.innerHTML=speed<1?'<b>Tiempo real:</b> el reloj avanza un segundo por segundo. Los CAEX van a su velocidad real y la pala carga cada camión en 4 pasadas (unos 2,5 minutos).':'Reloj acelerado (a ×1 un turno de 12 h dura 10 s). Los equipos se mueven a modo ilustrativo; para ver el ritmo real de carguío usa <b>Tiempo real</b>.'}
+function notaVelocidad(){const n=$('spNota');if(n)n.innerHTML=speed<1?'<b>Tiempo real:</b> el reloj avanza un segundo por segundo. Los CAEX van a su velocidad real y la pala carga cada camión en 4 pasadas (unos 2,5 minutos).':'Reloj acelerado (a ×1 un turno de 12 h dura 10 s). En ×1 y ×4 la secuencia del amago se ralentiza, incluso sin pausa. Los equipos se mueven a modo ilustrativo; para ver el ritmo real de carguío usa <b>Tiempo real</b>.'}
 notaVelocidad();
 function setPlay(v){playing=!!v&&!(NPC_DEMO&&demoTerminada);$('bPlay').disabled=!!(NPC_DEMO&&demoTerminada);$('bPlay').textContent=playing?'❚❚ Pausar':'▶ Reproducir'}
 function hideCard(){$('evc').hidden=true}
-function terminarDemo(){if(TS.length<2)generar();cur=2-Number.EPSILON;demoTerminada=true;setPlay(false);npcTurno()}
+function mostrarTarjetaAmago(i,a){shown.add(i);setPlay(false);
+ const e=$('evc');e.innerHTML=cardHTML(i,a);e.hidden=false
+}
+function terminarDemo(){if(TS.length<2)generar();cur=2-Number.EPSILON;demoTerminada=true;setPlay(false);panels(1);buildStrip();npcTurno()}
 let ultimoCorteTabla='';
 function refrescarCorteTabla(){
  if(!$('p4').classList.contains('on')||(DT.fuente==='fy'&&!NPC_DEMO))return;
- const ph=cur-Math.floor(cur),fase=[.23,.34,.38,.5,.65,.92].filter(x=>ph>=x).length,k=Math.floor(cur)+':'+fase+':'+demoTerminada+':'+Math.floor(ph*72);
+ const ph=cur-Math.floor(cur),fase=FASES_UI.filter(x=>visibleFase(x,ph)).length,k=Math.floor(cur)+':'+fase+':'+demoTerminada+':'+Math.floor(ph*72);
  if(k!==ultimoCorteTabla){ultimoCorteTabla=k;renderDatos()}
 }
+// Entre .92 y el cierre quedan .8 segundos a ×1. El límite ×0.25
+// permite ver 3.2 segundos reales a ×4 sin necesidad de detener la corrida.
+const RITMO_AMAGO_CONTINUO=.25;
 function avanzarReloj(dt,vel){
- if(!playing||dt<=0)return;
- const limite=NPC_DEMO?2:MAXT,inicio=Math.floor(cur),destino=Math.min(limite,cur+dt*vel/D);
- const ultimo=Math.min(limite-1,Math.floor(destino));
- for(let i=inicio;i<=ultimo;i++){
+ if(!playing||dt<=0||vel<=0)return;
+ const limite=NPC_DEMO?2:MAXT;
+ let pos=cur,resta=dt;
+ while(resta>0&&pos<limite){
+  const i=Math.floor(pos);
   if(i>=TS.length&&!generar())break;
-  if(!NPC_DEMO&&stopFire&&TS[i].amagos.length&&!shown.has(i)&&i+.92>=cur&&i+.92<=destino){
-   cur=i+.92;shown.add(i);setPlay(false);const e=$('evc');e.innerHTML=cardHTML(i,TS[i].amagos[0]);e.hidden=false;return
+  const am=TS[i].amagos[0],momento=am?i+am.ph:Infinity;
+  const pausar=!NPC_DEMO&&stopFire&&am&&!shown.has(i)&&pos<=momento;
+  const suavizar=!NPC_DEMO&&!stopFire&&am&&vel<16;
+  const antes=pos<momento;
+  const borde=pausar||(suavizar&&antes)?momento:i+1;
+  const ritmo=suavizar&&!antes?Math.min(vel,RITMO_AMAGO_CONTINUO):vel;
+  const transcurso=(borde-pos)*D/ritmo;
+  if(resta<transcurso){pos+=resta*ritmo/D;break}
+  pos=borde;resta-=transcurso;
+  if(pausar){
+   cur=pos;mostrarTarjetaAmago(i,am);refrescarCorteTabla();return
   }
  }
- if(destino>=limite){if(NPC_DEMO)terminarDemo();else{cur=limite-1e-8;setPlay(false)}}
- else cur=destino;
+ if(pos>=limite){if(NPC_DEMO)terminarDemo();else{cur=limite-1e-8;setPlay(false)}}
+ else{if(Math.floor(pos)>=TS.length)generar();cur=pos}
  refrescarCorteTabla();
 }
-function jump(i){if(NPC_DEMO){demoTerminada=false;setPlay(playing)}cur=Math.max(0,Math.min(TS.length-1,i))+.02;lastIdx=-1;hideCard();shown.delete(Math.floor(cur))}
+function jump(i){if(NPC_DEMO)return;cur=Math.max(0,Math.min(TS.length-1,i))+.02;lastIdx=-1;hideCard();shown.delete(Math.floor(cur))}
 $('bPlay').addEventListener('click',()=>{if(!$('evc').hidden)hideCard();setPlay(!playing)});
 $('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;for(const x of $('speed').children)x.setAttribute('aria-pressed',x===b);notaVelocidad()});
 $('bStop').addEventListener('click',e=>{stopFire=!stopFire;e.currentTarget.setAttribute('aria-pressed',stopFire)});
@@ -916,7 +949,7 @@ $('bNew').addEventListener('click',()=>{NPC_DEMO=null;nuevaCorrida(seedRun+1)});
 $('bNext').addEventListener('click',()=>{if(NPC_DEMO)return;const i=Math.floor(cur);let k=TS.findIndex((t,j)=>j>i&&t.amagos.length);
  if(k<0){let g=0;while(TS.length<MAXT&&g<400){generar();g++;if(TS[TS.length-1].amagos.length){k=TS.length-1;break}}}
  if(k>=0){jump(k);setPlay(true);buildStrip()}});
-$('strip').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.w)jump(TS.findIndex(t=>t.semana===+b.dataset.w));else if(b.dataset.t){jump(+b.dataset.t);setPlay(true)}});
+$('strip').addEventListener('click',e=>{if(NPC_DEMO)return;const b=e.target.closest('button');if(!b)return;if(b.dataset.w)jump(TS.findIndex(t=>t.semana===+b.dataset.w));else if(b.dataset.t){jump(+b.dataset.t);setPlay(true)}});
 $('evc').addEventListener('click',e=>{if(e.target.id==='bGo'){hideCard();setPlay(true)}});
 for(const t of document.querySelectorAll('.tab'))t.addEventListener('click',()=>{for(const x of document.querySelectorAll('.tab')){x.classList.toggle('on',x===t);x.setAttribute('aria-selected',x===t)}
  for(const p of document.querySelectorAll('.pane'))p.classList.toggle('on',p.id===t.dataset.p)});
@@ -997,7 +1030,7 @@ const HZ_EXTRA=['CÓDIGO CONTROL','CONTROL CRÍTICO','TIPO DE HAZARD','Hora simu
 const CONTROLES={PC01:'Mantenimiento de Sistemas y Componentes Críticos',PC02:'Monitoreo del uso del equipo (rango nominal de operación) y Alarmas',PC04:'Permiso de Trabajo en Caliente en Equipos Mina',MC01:'Sistema de Monitoreo, Detección y Extinción de Incendio',MC02:'Respuesta a Emergencia y Sistema de Escape'};
 const SEV={hazardPL:4,nmPL:{1:1,2:2},actualAL:4,actualPL:4,hpiDesde:4,nm:0};   // por confirmar con el profesor (ver hoja Supuestos)
 function tipoHazard(f){if(f.clase==='Near Miss')return'Humo, chispas o llama en el motor (amago)';if(f.clase==='Actual')return'Incendio con el operador atrapado (S10 completo)';
- if(f.tipo==='afex')return f.ix===2?'Sistema AFEX deshabilitado, descargado o sin mantención':f.ix===3?'Sensores, líneas o boquillas del AFEX sueltos o dañados':'Activación manual del AFEX sin cápsula, fuera de posición o dañada';
+ if(f.tipo==='afex')return f.ix===2?'Sistema de supresión deshabilitado, descargado o sin mantención':f.ix===3?'Sensores, líneas o boquillas del supresor sueltos o dañados':'Activación manual del supresor sin cápsula, fuera de posición o dañada';
  if(f.tipo==='fuga')return'Fugas de combustible, aceite o hidráulico cerca de puntos calientes';if(f.tipo==='MC02')return'Vías de escape bloqueadas o dañadas';
  if(f.tipo==='PC04')return f.ix===0?'Combustible o cilindros de gas expuestos a chispas':'Permiso de trabajo en caliente incompleto o sin vigía';if(f.tipo==='PC02')return'Sobretemperatura sin alarma';return'Otro'}
 function filaExport(f){const H=f.clase==='Hazard',A=f.clase==='Actual',pl=H?SEV.hazardPL:A?SEV.actualPL:(SEV.nmPL[f.pl]||1),al=A?SEV.actualAL:0;
@@ -1017,13 +1050,13 @@ const OVCC_COLS=['Creado (UTC)','Creado (Pacific/Easter)','Creado por','Modifica
  'Fecha de observación','Observador principal','Área del observador principal','Estructura organizativa del observador principal','Empresa contratista de la persona líder de la actividad','¿Miembros adicionales en el equipo?','Miembros adicionales en el equipo',
  'Miembros adicionales en el equipo no registrados en la base de datos','¿Fue esta actividad guiada por un coach?','Nombre del coach','Operación','Lugar visitado','Realizado en un contratista','Empresas contratistas','Proyecto/Paquete de Trabajo','Grupo de Proyecto',
  'Subgrupo de Proyectos','Tarea Observada','Riesgo','Control crítico','Pregunta','Instrucciones','Respuesta','Comentarios','Descripción del adjunto','¿Se requiere alguna acción de seguimiento?','Acciones'];
-const OVCC_EXTRA=['CÓDIGO CONTROL','CAMIÓN OBSERVADO','TURNO','ENCONTRÓ LA FALLA OCULTA','Hora simulada'];
+const OVCC_EXTRA=['CÓDIGO CONTROL','CAMIÓN OBSERVADO','TURNO','ENCONTRÓ LA FALLA OCULTA','Hora simulada','Fecha operativa del turno'];
 function idOvcc(fecha,n){return 'SIM-'+fecha.slice(0,7)+'-'+String(n).padStart(6,'0')}
 function filasOvcc(o){const ps=PREG[o.cc],no=new Set(o.noIdx);if(o.detecto&&PREG_LIGADA[o.cc]!=null)no.add(PREG_LIGADA[o.cc]);
- const id=o.ref||idOvcc(o.fecha,o.act),obs=o.persona,hora=(o.turno==='Día'?8:20)/24+(o.ph??.65)/2;
- return ps.map((q,k)=>{const r=o.enviado?(no.has(k)?'No':'Sí'):'';return{'Creado (UTC)':{dt:o.fecha,h:hora},'Creado por':obs,'Estado':o.enviado?'Enviado':'Borrador','ID de actividad':id,'Fecha de observación':o.fecha,'Observador principal':obs,
+ const id=o.ref||idOvcc(o.fecha,o.act),obs=o.persona,marca=marcaTurno(o.fecha,o.turno,o.ph??PH_OVCC);
+ return ps.map((q,k)=>{const r=o.enviado?(no.has(k)?'No':'Sí'):'';return{'Creado (UTC)':marca.utc,'Creado (Pacific/Easter)':marca.isla,'Creado por':obs,'Estado':o.enviado?'Enviado':'Borrador','ID de actividad':id,'Fecha de observación':marca.fecha,'Fecha operativa del turno':o.fecha,'Observador principal':obs,
   'Operación':'Faena simulada','Lugar visitado':o.taller?'Taller de camiones':'Transporte de materiales CAEX','Realizado en un contratista':o.contr?'Sí':'No','Riesgo':'Incendio en Equipos Mina','Control crítico':OVCC_NOMBRE[o.cc],
-  'Pregunta':q,'Instrucciones':'','Respuesta':r,'¿Se requiere alguna acción de seguimiento?':r==='No'?'Sí':o.enviado?'No':'','CÓDIGO CONTROL':o.cc,'CAMIÓN OBSERVADO':o.camion,'TURNO':o.turno,'Hora simulada':relojTurno(o.turno,o.ph??.65),
+  'Pregunta':q,'Instrucciones':'','Respuesta':r,'¿Se requiere alguna acción de seguimiento?':r==='No'?'Sí':o.enviado?'No':'','CÓDIGO CONTROL':o.cc,'CAMIÓN OBSERVADO':o.camion,'TURNO':o.turno,'Hora simulada':marca.hora,
   'ENCONTRÓ LA FALLA OCULTA':o.detecto&&k===PREG_LIGADA[o.cc]?(o.detecto==='afex'?'Sí: supresor con falla':'Sí: fuga'):''}})}
 
 // ---------- períodos del año fiscal (julio a junio) ----------
@@ -1051,10 +1084,36 @@ function resumen(D,p){const en=x=>x.fecha>=p.desde&&x.fecha<=p.hasta,ex=D.exp.fi
 function dentroCorte(x,t,ph){return x.t<t||(x.t===t&&(x.ph??1)<=ph+1e-9)}
 function relojTurno(turno,ph){const ini=turno==='Noche'?20:8,m=Math.floor(ini*60+Math.min(1,Math.max(0,ph))*720+1e-8)%1440;
  return [Math.floor(m/60),m%60].map(x=>String(x).padStart(2,'0')).join(':')}
+const DOS_DIG=n=>String(n).padStart(2,'0');
+const relojZona=zona=>new Intl.DateTimeFormat('en-GB',{timeZone:zona,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const simulZona=relojZona('America/Santiago'),islaZona=relojZona('Pacific/Easter');
+function partesZona(ms,zone){
+ const p=Object.fromEntries(zone.formatToParts(ms).map(q=>[q.type,q.value]));
+ return {dt:`${p.year}-${p.month}-${p.day}`,h:(+p.hour*60+ +p.minute)/1440};
+}
+function fechaHoraLocal(d,turno,ph){
+ const ini=turno==='Noche'?20:8,min=Math.floor(ini*60+Math.min(1,Math.max(0,ph))*720+1e-8);
+ const local=Date.parse(d+'T00:00:00Z')+min*60000;
+ return {local,fecha:new Date(local).toISOString().slice(0,10),hora:`${DOS_DIG(Math.floor(min/60)%24)}:${DOS_DIG(min%60)}`};
+}
+function marcaTurno(d,turno,ph){
+ const {local,fecha,hora}=fechaHoraLocal(d,turno,ph);let instant=local;
+ // Interpreta la hora de pared como Chile continental, no como hora de la PC.
+ for(let i=0;i<3;i++){
+  const p=partesZona(instant,simulZona),equiv=Date.parse(p.dt+'T00:00:00Z')+Math.round(p.h*1440)*60000;
+  if(equiv===local)break;instant+=local-equiv;
+ }
+ const iso=new Date(instant).toISOString(),utc={dt:iso.slice(0,10),h:(+iso.slice(11,13)*60+ +iso.slice(14,16))/1440};
+ return {fecha,hora,utc,isla:partesZona(instant,islaZona)};
+}
+function textoCorte(t,ph){
+ const {fecha,hora}=fechaHoraLocal(t.fecha,t.turno,ph);
+ return `hasta el turno ${t.t+1} (${fdate(t.fecha)}), ${hora}${fecha!==t.fecha?' del '+fdate(fecha):''}`;
+}
 function datosDe(S,hastaT,ph=1){
  const ver=x=>dentroCorte(x,hastaT,ph);
  const filas=S.filas.filter(ver),exp=filas.map(f=>({...filaExport(f),fecha:f.fecha}));
- const ovA=S.ovccFilas.filter(ver),ovq=ovA.flatMap(filasOvcc).map(r=>({...r,fecha:r['Fecha de observación']}));
+ const ovA=S.ovccFilas.filter(ver),ovq=ovA.flatMap(filasOvcc).map(r=>({...r,fecha:r['Fecha operativa del turno']}));
  const amagos=S.amagosFilas.filter(ver),ctx=S.ctx.filter(c=>c.t<=hastaT).map(c=>({...c,fraccion:1,estado:'Completo'}));
  if(ph<1-1e-9){
   const c=ctx.at(-1);
@@ -1081,7 +1140,8 @@ function resumenBarras(ctx,base){
 async function excelDatos(S,hastaT,o){const D=datosDe(S,hastaT,o.ph??1),{serial,colL,S:st}=XL;
  // un solo período: se dejan solo las filas con fecha dentro de él, en todas las hojas
  if(o.per){const en=x=>x.fecha>=o.per.desde&&x.fecha<=o.per.hasta;for(const k of['exp','ovA','ovq','ctx','amagos'])D[k]=D[k].filter(en);if(!D.ctx.length)throw new Error('ese período no tiene turnos simulados')}
- const d0=D.ctx[0].fecha,d1=D.ctx[D.ctx.length-1].fecha,P=periodos(d0,d1).filter(p=>!o.per||(p.desde>=o.per.desde&&p.hasta<=o.per.hasta));
+ const cierre=D.ctx.at(-1),phCorte=cierre.fraccion??1,corte=textoCorte(cierre,phCorte);
+ const d0=D.ctx[0].fecha,d1=cierre.fecha,P=periodos(d0,d1).filter(p=>!o.per||(p.desde>=o.per.desde&&p.hasta<=o.per.hasta));
  const T=(v,s)=>({v,s}),fd=d=>d.split('-').reverse().join('-'),rng=(h,c,n)=>`'${h}'!$${c}$2:$${c}$${Math.max(2,n+1)}`;
  const H=[];
  // LEEME
@@ -1096,25 +1156,25 @@ async function excelDatos(S,hastaT,o){const D=datosDe(S,hastaT,o.ph??1),{serial,
  const leeme=[[T('Datos simulados del laboratorio virtual · RM Incendio en Equipos Mina · escenario S10',st.title)],[T('No son eventos reales. Faena simulada sobre relieve satelital abierto (Copernicus GLO-30).',st.sub)],[],
   [T('Hoja',st.head),T('Qué tiene',st.head)],
   ['Export','Hazards, near miss y eventos con lesión con las 19 columnas del export de hazards, en el mismo orden. Las columnas T a W agregan código, nombre del control, tipo de hazard y hora simulada. Termina con una fila Total, una vacía y los filtros, igual que el export real.'],
-  ['OVCC','Una fila por pregunta, con las 38 columnas del export de OVCC. Las preguntas son genéricas, escritas para el laboratorio. Las columnas AM a AQ agregan control, camión, turno, detección de la falla y hora simulada.'],
+  ['OVCC','Una fila por pregunta, con las 38 columnas del export de OVCC. Las preguntas son genéricas, escritas para el laboratorio. Las columnas AM a AR agregan control, camión, turno, detección, hora simulada y fecha operativa. La fecha observada sigue el calendario de Chile continental; los períodos se agrupan por fecha de inicio del turno. Las columnas UTC y Pacific/Easter convierten el mismo instante.'],
   ['Por período',`Eventos, OVCC, camiones con el supresor malo y estrés y sueño promedio por mes, bimestre, trimestre, cuatrimestre, semestre, año normal (enero a diciembre) y año fiscal (julio a junio)${o.per?', dentro del período elegido':''}. Son fórmulas que leen las otras hojas.`],
   ['Personas por turno','Cómo llegó cada equipo a cada turno (estrés y sueño de 0 a 100) y lo que pasó: fallas ocultas en la flota, amagos, hazards y OVCC. Es el contexto que no aparece en el export real.'],
   ['Amagos','Cada amago o incendio, con cuántos controles no vieron la fuga y la falla del supresor antes del evento.'],
   ['Supuestos','Cómo se llenan las columnas de severidad y qué falta confirmar.'],[],
-  o.per?['Período elegido',`${o.per.tramo}: ${o.per.et}, del ${fd(o.per.desde)} al ${fd(o.per.hasta)}. Este archivo trae solo los datos de ese período (${fd(d0)} a ${fd(d1)}, ${textoTurnos}).`]:['Período simulado',`${fd(d0)} a ${fd(d1)} (${textoTurnos})`],['Cómo llegaron las personas',barras],['Ajustes NPC aplicados',ajustesExport],['Origen',o.demo?'Demostración guiada S10 · caso '+(o.demo==='detecta'?'A':'B'):'Simulación abierta / año fiscal'],['Corte de exportación',o.corte+(o.ph<1?' · Turno parcial: las fallas y la exposición al cierre todavía no se conocen.':'')],['Corrida',`semilla ${o.seed} · 30 camiones · ${o.titulo}`],
+  o.per?['Período elegido',`${o.per.tramo}: ${o.per.et}, del ${fd(o.per.desde)} al ${fd(o.per.hasta)}. Este archivo trae solo los datos de ese período (${fd(d0)} a ${fd(d1)}, ${textoTurnos}).`]:['Período simulado',`${fd(d0)} a ${fd(d1)} (${textoTurnos})`],['Cómo llegaron las personas',barras],['Ajustes NPC aplicados',ajustesExport],['Origen',o.demo?'Demostración guiada S10 · caso '+(o.demo==='detecta'?'A':'B'):'Simulación abierta / año fiscal'],['Corte de exportación',corte+(phCorte<1?' · Turno parcial: las fallas y la exposición al cierre todavía no se conocen.':'')],['Corrida',`semilla ${o.seed} · 30 camiones · ${o.titulo}`],
   ['Año fiscal y año normal','El año fiscal va del 1 de julio al 30 de junio (FY27 = julio 2026 a junio 2027). El año normal va de enero a diciembre.'],['Generado',new Date().toLocaleString('es-CL')]];
  H.push({name:'LEEME',rows:leeme,cols:[24,120],ht:leeme.map((r,i)=>i>=4&&r.length===2&&typeof r[1]==='string'&&r[1].length>90?40:null),merge:['A1:B1','A2:B2']});
  // Export
  const EC=[...HZ_COLS,...HZ_EXTRA],ne=D.exp.length,er=[EC.map(c=>T(c,st.head))];
  for(const f of D.exp)er.push(EC.map(c=>c==='DATE'?T(serial(f.DATE),st.date):f[c]));
  const sumP=D.exp.reduce((a,f)=>a+f.HZ,0);
- er.push([T('Total',st.bold),...Array(14).fill(null),{f:`SUM(P2:P${ne+1})`,v:sumP,s:st.boldNum}],[]);
+ er.push([T('Total',st.bold),...Array(14).fill(null),ne?{f:`SUM(P2:P${ne+1})`,v:sumP,s:st.boldNum}:T(0,st.boldNum)],[]);
  er.push([T(`Applied filters:\nDATOS SIMULADOS por el laboratorio virtual, no son eventos reales\nSAFETY_RISK_NAME is Incendio en Equipos Mina (faena simulada)\nIncluded: ${fd(d0)} a ${fd(d1)}\nEVENT_REPORTING_CATEGORY_TEXT is Category 1 reportable`,st.wrap)]);
  const eht=[];eht[ne+3]=70;
  H.push({name:'Export',rows:er,cols:[14,16,20,12,13,10,42,60,45,11,11,5,5,5,5,5,10,32,18,10,46,52],freeze:1,filter:`A1:${colL(EC.length-1)}${ne+1}`,ht:eht,merge:[`A${ne+4}:I${ne+4}`]});
  // OVCC
  const OC=[...OVCC_COLS,...OVCC_EXTRA],orr=[OC.map(c=>T(c,st.head))];
- for(const r of D.ovq)orr.push(OC.map(c=>{const v=r[c];if(c==='Creado (UTC)')return T(serial(v.dt)+v.h,st.dt);if(c==='Fecha de observación')return T(serial(v),st.date);return v}));
+ for(const r of D.ovq)orr.push(OC.map(c=>{const v=r[c];if(c==='Creado (UTC)'||c==='Creado (Pacific/Easter)')return T(serial(v.dt)+v.h,st.dt);if(c==='Fecha de observación'||c==='Fecha operativa del turno')return T(serial(v),st.date);return v}));
  H.push({name:'OVCC',rows:orr,cols:OC.map((c,j)=>j===31?70:j===30?44:j===0||j===11?14:j===10?20:j===12||j===2?18:j>=38?20:12),freeze:1,filter:`A1:${colL(OC.length-1)}${D.ovq.length+1}`});
  // Personas por turno
  const PC=['Fecha','Turno','Semana','Estrés mantención','Sueño mantención','Estrés operación','Sueño operación','Estrés supervisión','Sueño supervisión','Camiones en ruta con supresor malo','Supresores con falla oculta en la flota','Fugas ocultas en la flota','Amagos','Hazards reportados','Near miss y eventos con lesión','OVCC hechas','OVCC enviadas','Fracción de turno','Estado del cierre','Estrés base mantención','Sueño base mantención','Estrés base operación','Sueño base operación','Estrés base supervisión','Sueño base supervisión'];
@@ -1123,7 +1183,7 @@ async function excelDatos(S,hastaT,o){const D=datosDe(S,hastaT,o.ph??1),{serial,
  const nc=D.ctx.length;
  // Por período (fórmulas con su valor ya calculado)
  const ej=c=>rng('Export',c,ne),pt=c=>rng('Personas por turno',c,nc),ov=c=>rng('OVCC',c,D.ovq.length);
- const cJ=ej('J'),cK=ej('K'),cT=ej('T'),cA=pt('A'),oL=ov('L'),oR=ov('AH');
+ const cJ=ej('J'),cK=ej('K'),cT=ej('T'),cA=pt('A'),oL=ov('AR'),oR=ov('AH');
  const PRC=['Tramo','Período','Desde','Hasta','Días simulados','Hazard','Near Miss','Actual','Total eventos','Eventos cada 30 días','PC01','PC02','PC04','MC01','MC02','HPI','Lesionados','OVCC hechas','% respuestas "No" en OVCC','Camión-turnos con supresor malo','Estrés prom. mantención','Sueño prom. mantención','Estrés prom. operación','Sueño prom. operación','Estrés prom. supervisión','Sueño prom. supervisión'];
  const prr=[[T(`Por período · ${fd(d0)} a ${fd(d1)}`,st.title)],[T('Fórmulas sobre las hojas Export, OVCC y Personas por turno. Un período a medias muestra solo los días simulados.',st.sub)],[],PRC.map(c=>T(c,st.head))];
  P.forEach((p,k)=>{const i=k+5,R=resumen(D,p),w=`${cJ},">="&$C${i},${cJ},"<="&$D${i}`,wp=`${cA},">="&$C${i},${cA},"<="&$D${i}`,wo=`${oL},">="&$C${i},${oL},"<="&$D${i}`,n0=v=>v==null?'':v;
@@ -1136,11 +1196,11 @@ async function excelDatos(S,hastaT,o){const D=datosDe(S,hastaT,o.ph??1),{serial,
  H.push({name:'Por período',rows:prr,cols:[13,24,11,11,9,8,9,8,9,10,7,7,7,7,7,6,9,9,12,12,11,11,11,11,11,11],freeze:4,ht:[null,null,null,40]});
  H.push({name:'Personas por turno',rows:pr,cols:[11,7,8,11,11,11,11,11,11,13,13,11,8,10,12,9,9],freeze:1,filter:`A1:Y${nc+1}`,ht:[40]});
  // Amagos
- const AC=['Fecha','Turno','Camión','Fuga','Supresor','Origen de la falla del supresor','Resultado','Turnos con la fuga sin ver','Pre-usos que no vieron la fuga','Mantenciones que no vieron la fuga','OVCC que no vieron la fuga','Turnos con el supresor malo','Pre-usos que no vieron el supresor','Mantenciones que no vieron el supresor','OVCC que no vieron el supresor','Probabilidad de escapar (%)','Estrés del operador','Sueño del operador'];
+ const AC=['Fecha','Turno','Camión','Fuga','Supresor','Origen de la falla del supresor','Resultado','Turnos con la fuga sin ver','Pre-usos que no vieron la fuga','Mantenciones que no vieron la fuga','OVCC que no vieron la fuga','Turnos con el supresor malo','Pre-usos que no vieron el supresor','Mantenciones que no vieron el supresor','OVCC que no vieron el supresor','Probabilidad de escapar (%)','Estrés del operador','Sueño del operador','Fecha de inicio','Hora de inicio'];
  const ar=[AC.map(c=>T(c,st.head))];
- for(const a of D.amagos)ar.push([T(serial(a.fecha),st.date),a.turno,a.camion,a.fuga,a.supresor,a.origen,a.resultado,a.fuga_desde==null?'':a.t-a.fuga_desde,a.fuga_pre,a.fuga_tal,a.fuga_ovcc,a.afex_desde==null?'':a.t-a.afex_desde,a.afex_pre,a.afex_tal,a.afex_ovcc,a.p_escape,a.niveles.op.e,a.niveles.op.s]);
+ for(const a of D.amagos)ar.push([T(serial(a.fecha),st.date),a.turno,a.camion,a.fuga,a.supresor,a.origen,a.resultado,a.fuga_desde==null?'':a.t-a.fuga_desde,a.fuga_pre,a.fuga_tal,a.fuga_ovcc,a.afex_desde==null?'':a.t-a.afex_desde,a.afex_pre,a.afex_tal,a.afex_ovcc,a.p_escape,a.niveles.op.e,a.niveles.op.s,T(serial(fechaHoraLocal(a.fecha,a.turno,a.ph).fecha),st.date),relojTurno(a.turno,a.ph)]);
  if(!D.amagos.length)ar.push(['Sin amagos en este período.']);
- H.push({name:'Amagos',rows:ar,cols:[11,7,8,18,22,16,30,10,10,12,10,10,10,12,10,10,9,9],freeze:1,ht:[52]});
+ H.push({name:'Amagos',rows:ar,cols:[11,7,8,18,22,16,30,10,10,12,10,10,10,12,10,10,9,9,14,14],freeze:1,ht:[52]});
  // Supuestos
  const su=[[T('Supuestos del laboratorio',st.title)],[],[T('Tema',st.head),T('Cómo lo hace el laboratorio',st.head),T('Estado',st.head)],
   ['PL de los hazards','PL 4, como vienen todos los hazards reales de Incendio en Equipos Mina','Por confirmar por qué'],
@@ -1171,11 +1231,11 @@ function fuente(tipo=DT.fuente){
  const demo=NPC_DEMO,seed=seedRun,base=JSON.parse(JSON.stringify(BASE));
  if(tipo==='fy'&&!demo){
   const S=datosFY(),T=S.ctx.at(-1);
-  return{S,hasta:S.t-1,ph:1,base,seed,demo:null,corte:`hasta el turno ${T.t+1} (${fdate(T.fecha)}), ${relojTurno(T.turno,1)}`,
+  return{S,hasta:S.t-1,ph:1,base,seed,demo:null,corte:textoCorte(T,1),
    titulo:'año fiscal FY27 completo · 365 días (1-jul-2026 a 30-jun-2027)',archivo:'FY27'};
  }
  const T=TS[Math.floor(cur)],ph=demoTerminada?1:cur-Math.floor(cur),
-   corte=`hasta el turno ${T.t+1} (${fdate(T.fecha)}), ${relojTurno(T.turno,ph)}`;
+   corte=textoCorte(T,ph);
  const caso=demo==='detecta'?'A':'B',titulo=demo?`Demostración guiada S10 · caso ${caso}`:'Esta corrida';
  return{S:SIM,hasta:T.t,ph,base,seed,demo,corte,titulo:`${titulo}, ${corte}`,
   archivo:demo?`demostracion-guiada-S10-caso-${caso}`:`corrida${seed}_hasta_${fdate(T.fecha)}`};
@@ -1238,9 +1298,9 @@ let frameLoop=null;
 if(!gl){view.insertAdjacentHTML('beforeend','<p class="err">Este navegador no muestra WebGL. Prueba en un navegador actualizado con WebGL. Los paneles y la simulación funcionan igual.</p>');
  $('bPersona').disabled=true;$('npcCam').disabled=true;$('destino').disabled=true;
  $('npcInfo').textContent='Vista 3D desactivada: WebGL no está disponible. Los datos siguen funcionando.';
- let t0=performance.now();const tick=now=>{const dt=Math.min(Math.max(0,(now-t0)/1000),1);t0=now;
+ let t0=performance.now();const tick=now=>{const dt=Math.min(Math.max(0,(now-t0)/1000),speed<1?Infinity:1);t0=now;
   avanzarReloj(dt,speed);
-  const i=Math.floor(cur);if(i!==lastIdx){lastIdx=i;panels(i);nowLevels(TS[i]);if(semanas().length!==stripWeeks)buildStrip()}
+  const i=Math.floor(cur);if(i!==lastIdx){lastIdx=i;nowLevels(TS[i]);if(semanas().length!==stripWeeks)buildStrip()}panels(i);
   requestAnimationFrame(tick)};requestAnimationFrame(tick)}
 else{
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};
@@ -1545,7 +1605,7 @@ function dibujarPala(pos,yaw,ang,clave,E,colCarga){
 
 // ---------- FUEGO DEL CAEX (dic-2026) ----------
 // Lenguas de fuego con forma de gota (amarillo -> naranjo -> rojo), humo que crece y se va con el viento, brasas,
-// resplandor sobre el motor y el suelo, y la nube blanca del polvo del supresor AFEX saliendo por las boquillas de los turbos.
+// resplandor sobre el motor y el suelo, y la nube blanca del polvo del supresor contra incendios saliendo por las boquillas de los turbos.
 // Coordenadas del camión: frente +X, arriba +Y, cabina a la izquierda (-Z). Los turbos están en x 2,6 y 4,5, z ±1,05, a 3,75 m de altura.
 const FUEGO_MALLA=(()=>{const rev=(perfil,seg)=>{const o={p:[],n:[]},N=perfil.length,tan=j=>{const a=perfil[Math.max(0,j-1)],b=perfil[Math.min(N-1,j+1)];return[b[0]-a[0],b[1]-a[1]]};
   for(let i=0;i<seg;i++){const a0=i/seg*2*Math.PI,a1=(i+1)/seg*2*Math.PI;
@@ -1626,7 +1686,7 @@ function dibujarPerfos(){if(!PERFO)return;const sm=x=>x*x*(3-2*x);
  gl.depthMask(true);gl.disable(gl.BLEND)}
 
 // ---------- BULLDOZER hecho en el editor 3D (dic-2026) ----------
-// Orugas ovaladas, hoja en U con alas, cabina con ROPS, ripper atrás y supresor AFEX. Trabaja en la cresta del botadero:
+// Orugas ovaladas, hoja en U con alas, cabina con ROPS, ripper atrás y supresor contra incendios. Trabaja en la cresta del botadero:
 // avanza empujando material (se ve el montón delante de la hoja) y retrocede vacío.
 let DOZER=null,TDOZ=0;
 try{const B=maker(),Cg=maker();for(const x of nodosGLB(leerGLB(GLB_B64.dozer)))glbEnMaker(x.nombre.startsWith('DOZER_carga')?Cg:B,[x],M.T(0,0,0),false);DOZER={base:done(B.bk),carga:done(Cg.bk)}}
@@ -2069,14 +2129,14 @@ const CR=(()=>{const R=LOOPS[0],q=R.descarga,d=R.dE,p=[q[0]+d[0]*22,q[1],q[2]+d[
  torre(tp(m,[-4,0,-30],1),CR.yaw)
 }
 
-// planta concentradora en su lugar real (sobre la imagen satelital): molienda, flotación, espesadores y estanques
+// Planta concentradora: representación didáctica de molienda, flotación, espesamiento y servicios.
 const ACO=SI.ACO?SI.ACO.slice():[PL[0],PL[1],PL[2]+230];
 coneT('#76604f',[ACO[0],ACO[1],ACO[2]],62,36,32);coneT('#6d5848',[ACO[0]+.5,ACO[1]+.05,ACO[2]+.5],40,25.8,28);
 // El cabezal está anclado en la estructura de la correa de descarga.
 {const p=PL,y=p[1],g=(a,b,z,t,base=y)=>MN.box(a,[p[0]+b[0],base+b[1],p[2]+b[2]],[p[0]+z[0],base+z[1],p[2]+z[2]],t);
- const cotas=DET.plant,basePlanta='#a99e89';
+ const cotas=DET.plant,basePlanta='#b2a999';
  g(basePlanta,[-164,-.45,-154],[-21,.18,144]);g(basePlanta,[-19,-.45,-174],[154,.18,44]);
- const ROOF='#8ea6b8',ROOF2='#a9bccb';
+ const ROOF='#7d97a9',ROOF2='#93aab4';
  // molienda (SAG y bolas): nave alta con techo gris azulado
  const m=at(p,0),cub=(col,a,b)=>bxm(m,col,a,b);
  nave(m,-160,-150,-25,140,36,14,-137);g(ROOF,[-162,36,-152],[-23,37,142]);g(WALL,[-120,37,-90],[-60,42,60]);g(ROOF,[-122,42,-92],[-58,43,62]);
@@ -2115,7 +2175,7 @@ coneT('#76604f',[ACO[0],ACO[1],ACO[2]],62,36,32);coneT('#6d5848',[ACO[0]+.5,ACO[
  for(const x of [18,48,90,120])for(const z of [9,-15,-39,-63,-87,-111,-135]){
   const b=tras(m,x,0,z),r=4.25;
   cylT('#4e7e81',[0,2.43,0],r,4.5,'y',32,b);
-  anillo(b,'#9ca8a3',0,0,4.55,4.06,4.76,4.76);cylT('#a98d67',[0,4.70,0],4.05,.09,'y',36,b);
+  anillo(b,'#9ca8a3',0,0,4.55,4.06,4.76,4.76);cylT('#8c8064',[0,4.70,0],4.05,.09,'y',36,b);
   // La colisión acompaña la cuba circular.
   for(let j=0;j<12;j++){const A=j*Math.PI/6,D=(j+1)*Math.PI/6,px=r*Math.cos(A),pz=r*Math.sin(A),qx=r*Math.cos(D),qz=r*Math.sin(D);
    const mt=M.mul(tras(b,px,0,pz),M.RY(Math.atan2(pz-qz,qx-px)));MN.cajas.push([[0,0,-.08],[Math.hypot(qx-px,qz-pz),4.77,.08],mt,FAB.acero])}
@@ -2123,12 +2183,12 @@ coneT('#76604f',[ACO[0],ACO[1],ACO[2]],62,36,32);coneT('#6d5848',[ACO[0]+.5,ACO[
   cylT(FAB.motor,[0,5.8,0],.60,1.15,'y',18,b);cylT('#8ea1a0',[0,5.04,0],.21,1.1,'y',16,b);
   giratorio(b,[0,4.745,0],'RY',.036,q=>{
    for(let i=0;i<29;i++){const a=i*2.4,d=.6+((i*17)%23)/7.1;
-    espuma(q,Math.cos(a)*d,.015,Math.sin(a)*d,.22+(i%4)*.09,i%3===0?'#d3bb94':i%3===1?'#bea27b':'#b5986d')}
+    espuma(q,Math.cos(a)*d,.015,Math.sin(a)*d,.22+(i%4)*.09,i%3===0?'#ddd1aa':i%3===1?'#bda983':'#a9906a')}
   },105);
   const capa=procesos.at(-1);capa.mov=t=>M.mul(M.RY(.13*Math.sin(t*.50+x+z)),M.T(0,.025*Math.sin(t*2.5+x),0));
   giratorio(b,[0,4.75,0],'RY',.029,q=>{
    for(let j=0;j<68;j++){const a=j*2.39996+.37,d=.36+3.51*Math.sqrt((j+.3)/68);
-    espuma(q,Math.cos(a)*d,.025,Math.sin(a)*d,.12+.065*(j%4),j%5===0?'#d3bb94':j%3===0?'#bea27b':'#b5986d')}
+    espuma(q,Math.cos(a)*d,.025,Math.sin(a)*d,.12+.065*(j%4),j%5===0?'#eee0ba':j%3===0?'#d1bd96':'#b5a17b')}
   },95);
   // Labio de rebose, en pendiente desde la cresta hacia la canaleta de concentrado.
   for(let j=0;j<9;j++){const zz=(j-4)*.20;barra(MN,b,j%2===0?'#b5986d':'#a98d67',[4.01,4.73,zz],[4.56,3.9,zz],.19,.055)}
@@ -2143,8 +2203,8 @@ coneT('#76604f',[ACO[0],ACO[1],ACO[2]],62,36,32);coneT('#6d5848',[ACO[0]+.5,ACO[
   barra(MN,b,'#5a868b',[6,2,-144],[6,2,16],.65,.65)
  }
  for(const z of [25,-48,-120]){consola(m,137,z);asiento(m,138.4,z+1.8)}
- visita('molienda','Molienda · SAG y bolas',m,[-104,.2,80],[-121,5.5,70],'El molino SAG recibe mineral grueso. Al otro lado del pasillo están el molino de bolas, las bombas y la batería de hidrociclones.');
- visita('flotacion','Flotación · pasarela',m,[11.7,4.5,13],[18,4.75,9],'Desde la pasarela se distinguen la espuma, el accionamiento central y la canaleta. La escalera del extremo comunica con el piso de operación.');
+ visita('molienda','Molienda · SAG y bolas',m,[-104,.2,80],[-121,5.5,70],'Representación didáctica. El mineral alimenta el molino SAG. A la derecha se distinguen la clasificación por hidrociclones, la recirculación de pulpa y la molienda de bolas.');
+ visita('flotacion','Flotación · pasarela',m,[11.7,4.5,13],[18,4.75,9],'Desde la pasarela se distinguen las celdas aireadas, los motores y la canaleta de rebose. El modelo ilustra la separación por flotación; no representa el inventario real de equipos.');
 
  // estanques y celdas
  for(const [i,q] of [[65,-266],[135,-306]].entries()){
@@ -2315,6 +2375,163 @@ for(const e of SI.ESP||[]){muroCircular(e,56,5.03,64);
  giratorio(at(e,0),[0,8.57,0],'RY',1/75,k=>{k.cyl('#6d7c76',[0,0,0],1.15,.27,'y','',30);k.box('#cba760',[.8,.04,-.10],[1.16,.17,.10])},120)}
 for(const [i,q]of [[65,-266],[135,-306]].entries())muroCircular([PL[0]+q[0],DET.plant.tanks[i],PL[2]+q[1]],15,18,32);
 for(let i=0;i<6;i++)muroCircular([PL[0]+170+i*14,PL[1],PL[2]-128],5.6,8,24);
+
+// Detalles del modelo didáctico: no alteran la posición ni la escala de la planta.
+{
+ const m=at(PL,0),steel='#334c57',zinc='#8098a3',dark='#243d46',agua='#4b8884',ocre='#b76f42',safe='#efbd49',claro='#c1d2d2';
+ const d=(c,a,b,z)=>detalle(m,c,a,b,z),b=(c,a,v,w,h)=>barra(MN,m,c,a,v,w,h);
+ const luz=(a,c)=>d('#f5e9b9',a,c,'lamp');
+ function piso(x,z,X,Z){
+  const y=.185;d('#656c65',[x,y,z],[X,y+.023,Z]);
+  for(const xx of [x+.12,X-.18])d(safe,[xx,y+.023,z],[xx+.06,y+.033,Z]);
+  for(let zz=z+1;zz+1<Z;zz+=4)d('#bdc0ad',[(x+X)/2-.043,y+.022,zz],[(x+X)/2+.043,y+.032,zz+1.4]);
+ }
+ function naveDetalle(x,z,X,Z,h){
+  // Cubierta acanalada por paños, tapajuntas y franjas translúcidas.
+  for(let a=x+1;a<X;a+=3.6)d('#6d889a',[a,h+.995,z-1.1],[a+.12,h+1.14,Z+1.1]);
+  for(const a of [x+10,x+19,X-19,X-10])if(a+2<X)d('#a2bac3',[a,h+1.012,z+12],[a+1.95,h+1.06,Z-12]);
+  for(const a of [x-1.8,X+1.8])d(steel,[a-.22,h+.36,z-1.7],[a+.22,h+1.08,Z+1.7]);
+  for(const a of [z-1.65,Z+1.65])d(steel,[x-1.9,h+.36,a-.16],[X+1.9,h+1.08,a+.16]);
+  for(let zz=z+4;zz<Z-3;zz+=10.5){
+   for(const a of [x-.13,X-.035]){
+    d(zinc,[a-.14,.19,zz-.10],[a+.17,h-.5,zz+.10]);
+    d('#586f78',[a-.15,1.25,zz+.15],[a+.19,1.53,zz+9.15]);
+   }
+  }
+  for(let zz=z+14;zz<Z-8;zz+=17){
+   for(const a of [x-.27,X-.02]){
+    d(dark,[a,h-6.2,zz],[a+.08,h-3.08,zz+6.6]);
+    for(let j=0;j<4;j++){
+     d('#88aeb7',[a-.045,h-5.95,zz+.2+j*1.6],[a+.13,h-3.3,zz+1.57+j*1.6],'win');
+     d(zinc,[a-.07,h-4.76,zz+.2+j*1.6],[a+.19,h-4.69,zz+1.58+j*1.6]);
+    }
+   }
+  }
+  for(const zz of [z+20,Z-20])for(const a of [x-.27,X+.21]){
+   b(steel,[a,2,zz],[a,h+.26,zz],.34,.34);
+   b(steel,[a,h+.26,zz],[(a<x?x-1.65:X+1.65),h+.44,zz],.34,.34);
+  }
+ }
+ const acceso=(cx,z)=>{
+  for(let j=0;j<7;j++)d(j%2?safe:'#323932',[cx-1.75+j*.50,.195,z],[cx-1.25+j*.50,.214,z+1.10]);
+  for(const x of [cx-7.7,cx+7.7]){cylT(safe,[x,.77,z],.20,1.18,'y',12,m);cylT(dark,[x,1.10,z],.204,.18,'y',12,m)}
+  for(const x of [cx-5,cx+5])luz([x-.4,6.65,z-.52],[x+.42,6.83,z-.19]);
+ };
+ naveDetalle(-160,-150,-25,140,36);
+ naveDetalle(-15,-170,150,40,20);
+ acceso(-92.5,140.65);acceso(67.5,40.65);
+ piso(-105.8,-141,-101.9,139);piso(8.7,-152,11.3,35);
+ // Iluminación de tarea suspendida, bandejas eléctricas y pórticos de cada línea.
+ for(const [x0,x1,h,z0,z1]of [[-150,-37,13,-140,128],[-4,143,9,-153,33]]){
+  for(let zz=z0;zz<z1;zz+=21){
+   for(let x=x0;x<x1;x+=18){
+    b(zinc,[x,h+.2,zz],[x,x<0?34:18.45,zz],.11,.11);
+    d(dark,[x-1.3,h-.08,zz-.30],[x+1.3,h+.18,zz+.30]);
+    luz([x-1.17,h-.11,zz-.225],[x+1.17,h-.071,zz+.225]);
+   }
+  }
+  for(const x of [x0,x1])b('#977147',[x,h+.7,z0],[x,h+.7,z1],.64,.24);
+ }
+ for(const z of [70,0,-70]){
+  // Caja de descarga de bolas, bandejas, canaleta y protección de accionamiento.
+  for(const [x,zz,ra,len] of [[-121,z,5.65,11],[-65,z-15,3.95,14]]){
+   const q=tras(m,x,.18,zz),y=ra+1.55;
+   for(const side of [-1,1]){
+    cylT('#577582',[side*(len*.5+.19),y,0],ra*.74,.27,'x',40,q);
+    cylT('#415e69',[side*(len*.5+.38),y,0],ra*.36,.17,'x',32,q);
+    cylT('#75949a',[side*(len*.5+.58),y,0],ra*.27,.27,'x',28,q);
+   }
+   for(let j=0;j<7;j++)detalle(q,safe,[-len*.62+j*.27,1.9,-ra-2.35],[-len*.50+j*.27,2.02,-ra-2.26]);
+   detalle(q,dark,[-len*.55,.77,-ra-2.44],[-len*.1,1.85,-ra-2.36]);
+   for(let j=0;j<9;j++)detalle(q,'#859ca4',[-len*.55+j*.47,.85,-ra-2.46],[-len*.55+j*.47+.05,1.73,-ra-2.34]);
+   placa(tras(q,len/2+.56,y-ra*.67,1.15),len===11?'SAG':'BOLAS',1.48);
+  }
+  // Ciclones numerados por línea, colector y válvulas en la recirculación.
+  b(agua,[-99,7.45,z-13],[-88,7.45,z-13],.64,.58);
+  for(let j=0;j<4;j++){
+   const x=-96+j*2;
+   b(agua,[x,6.44,z-13],[x,7.5,z-13],.35,.35);
+   cylT(zinc,[x,5.72,z-13],1.18,.19,'y',20,m);
+   b(ocre,[x,1.58,z-13],[x,1.20,z-10.8],.36,.36);
+   for(const y of [2.2,3.3])cylT('#925434',[x,y,z-13],.29+.18*(y-2.2),.10,'y',16,m);
+  }
+  b(ocre,[-99,1.13,z-10.8],[-88,1.13,z-10.8],.5,.5);
+ }
+ for(const x of [18,48,90,120]){
+  for(let z=9;z>=-135;z-=24){
+   const q=tras(m,x,0,z);
+   for(let j=0;j<8;j++){
+    const u=M.mul(q,M.RY(j*Math.PI/4));
+    detalle(u,steel,[4.19,.38,-.105],[4.44,4.60,.105]);
+   }
+   anillo(q,'#6c9695',0,0,4.43,4.24,1.24,1.24);
+   anillo(q,'#6f9b99',0,0,4.43,4.24,3.61,3.61);
+   detalle(q,dark,[-.46,5.14,-.43],[.46,5.31,.43]);
+   for(let j=0;j<5;j++)cylT(zinc,[0,5.4+j*.15,0],.637,.065,'y',16,q);
+   barra(MN,q,ocre,[4.66,3.48,3.63],[5.15,2.82,3.63],.42,.39);
+  }
+  const q=tras(m,x,0,0);
+  for(const a of [-7.48,-5.22])barra(MN,q,'#bf963e',[a,4.58,-144],[a,4.58,15],.075,.15);
+  for(let z=-141;z<13;z+=6)detalle(q,'#a2b4b5',[-7.34,4.501,z],[-5.26,4.516,z+.045]);
+ }
+ // Sala de bombeo: bridas, soportes de colector y manómetros a la altura de inspección.
+ {
+  const q=at([PL[0]+205,DET.plant.south[0],PL[2]+330],0);
+  for(const x of [8,25]){
+   barra(MN,q,agua,[x-2,3.6,-53],[x-2,3.6,-4],.65,.65);
+   for(const z of [-14,-32,-50]){
+    for(const xx of [x-1.40,x-1.02,x+.75])cylT(zinc,[xx,1.50,z],1.13,.10,'x',22,q);
+    for(const zz of [z-2.55,z+2.55])barra(MN,q,dark,[x-2,0.20,zz],[x-2,3.36,zz],.18,.22);
+    cylT(ocre,[x-2,2.45,z],.38,.20,'y',18,q);
+    cylT(dark,[x-2,2.45,z+.33],.19,.09,'z',18,q);
+    cylT(claro,[x-2,2.45,z+.383],.155,.025,'z',18,q);
+    barra(MN,q,dark,[x-2.06,2.40,z+.4],[x-1.945,2.54,z+.4],.023,.023);
+    for(let k=0;k<5;k++)cylT('#547485',[x-.1+k*.23,1.50,z],1.145,.053,'x',20,q);
+    detalle(q,safe,[x-.94,.51,z-.72],[x+.55,.59,z-.62]);
+    detalle(q,'#e9edc8',[x+.15,5.95,z-1.15],[x+1.9,6.04,z-.78],'lamp');
+   }
+  }
+ }
+ // Sala de control: pantalla esquemática y puestos de lectura, sin datos operacionales reales.
+ {
+  const q=at([PL[0]+370,DET.plant.south[1],PL[2]+470],0);
+  detalle(q,dark,[.43,1.97,-31.0],[.66,5.62,-10.4]);
+  for(let k=0;k<3;k++){
+   const z=-30.7+k*6.78;
+   detalle(q,'#315059',[.665,2.18,z],[.71,5.39,z+6.43]);
+   for(let j=0;j<6;j++)detalle(q,'#48686d',[.712,2.48+j*.49,z+.32],[.73,2.50+j*.49,z+6.1]);
+   for(let j=0;j<9;j++){
+    const h=.31+((j*7+k*5)%13)*.136,w=z+.52+j*.56;
+    detalle(q,j===5?'#f6bb61':'#78b9a5',[.729,2.51,w],[.752,2.51+h,w+.20]);
+   }
+   detalle(q,'#bdc2ad',[.717,5.00,z+.46],[.75,5.14,z+2.10]);
+   detalle(q,'#eff0cd',[5.2,4.88,z+.93],[7.8,5.05,z+1.48],'lamp');
+  }
+ }
+ for(const e of SI.ESP||[]){
+  const q=at(e,0);
+  // Canaleta perimetral de clarificado; la pasarela central queda libre.
+  anillo(q,'#d0cec1',0,0,56.04,55.47,5.11,5.11);
+  anillo(q,'#4b7774',0,0,55.46,54.42,5.095,5.095);
+  anillo(q,'#a2b8ac',0,0,54.42,54.16,5.115,5.115);
+  for(let j=0;j<32;j++){
+   const u=M.mul(q,M.RY(j*Math.PI/16));
+   detalle(u,'#938f83',[55.73,.23,-.16],[56.25,4.83,.16]);
+  }
+  const o=BK(MN,'#54746a');
+  for(let j=0;j<84;j++){
+   const a=j*2.399963,d0=5+46*Math.sqrt((j+.3)/84),x=d0*Math.cos(a),z=d0*Math.sin(a);
+   const dx=.45+(j%7)*.33,dz=.09+(j%3)*.09;
+   for(const v of [[x-dx,5.113,z],[x,5.113,z+dz],[x+dx,5.113,z],[x-dx,5.113,z],[x+dx,5.113,z],[x,5.113,z-dz]]){
+    o.p.push(...tp(q,v,1));o.n.push(0,1,0)
+   }
+  }
+  for(const z of [-.95,.95])barra(MN,q,zinc,[-55.8,7.86,z],[55.8,7.86,z],.095,.26);
+  for(const x of [-49,-27,-5,17,39])detalle(q,'#a6b7b5',[x,8.002,-1.04],[x+.06,8.02,1.04]);
+  for(const x of [-1.45,1.45])detalle(q,'#778d90',[x-.09,8,-.94],[x+.09,9.8,-.73]);
+  detalle(q,'#526f76',[-1.75,9.92,-1.35],[1.75,10.16,1.35]);
+ }
+}
 
 const mina=done(MN.bk);
 
@@ -2635,13 +2852,13 @@ const OFFS=(x,y,z)=>[x+WS[0],y+WS[1],z+WS[2]];
 const actors=[
 {name:'Mantenedora',rol:'mant',vest:'#f08a18',hat:'#ffffff',face:-Math.PI/2,keys:()=>[[0,...H1],[.14,...H1],[.22,9.8,-1.2],[.55,9.8,-1.2],[.65,...H1],[1,...H1]],
  bub:(T,ph)=>{const r=T.taller[0],C=T.conducta||{};if(ph<.2||ph>.55)return null;
-  if(ph<.32)return C.mantCansado?['Cansada: revisa fugas más lento','hid']:C.mantApurado?['Apurada: revisa fugas a la rápida','warn']:['Revisa fugas en motor y turbo',''];
+  if(ph<.34)return C.mantCansado?['Cansada: revisa fugas más lento','hid']:C.mantApurado?['Apurada: revisa fugas a la rápida','warn']:['Revisa fugas en motor y turbo',''];
   if(r.fuga_encontrada)return[r.fuga_reportada?'Encuentra una fuga y la reporta':'Encuentra una fuga y la repara sin reportarla','ok'];
   if(r.llega_con.includes('fuga'))return['No ve la fuga','hid'];return['Sin fugas','']}},
 {name:'Mantenedor del supresor',rol:'mant',vest:'#d9e021',hat:'#ffffff',face:Math.PI,keys:()=>[[0,...H2],[.14,...H2],[.2,12,-7],[.25,3.6,-5.7],[.52,3.6,-5.7],[.57,12,-7],[.63,...H2],[1,...H2]],
  bub:(T,ph)=>{const r=T.taller[0],C=T.conducta||{};if(ph<.25||ph>.52)return null;
-  if(ph<.36)return C.mantApurado?['Apurado: revisa el supresor a la rápida','warn']:C.mantCansado?['Cansado: mantención del supresor','hid']:['Mantención del supresor',''];
-  if(r.afex_descargado)return['Deja el supresor descargado, sin registro','bad'];
+  if(ph<.38)return C.mantApurado?['Apurado: revisa el supresor a la rápida','warn']:C.mantCansado?['Cansado: mantención del supresor','hid']:['Mantención del supresor',''];
+  if(r.afex_descargado&&ph>=.4)return['Deja el supresor descargado, sin registro','bad'];
   if(r.afex_reparado)return['Encuentra el supresor con falla y lo repara','ok'];
   if(r.llega_con.includes('afex'))return['No ve la falla del supresor','hid'];return['Supresor OK','']}},
 {name:'Operador',rol:'op',vest:'#f08a18',hat:'#f2b705',face:0,keys:T=>{const m=T.conducta&&T.conducta.opMedias;return m?[[0,...HO],[.6,...HO],[.66,10.1,2.9],[.7,7.6,2.9,4.15],[.72,7.1,2.9,4.15],[.75,6.6,-2.6,4.15],[1,6.6,-2.6,4.15]]:[[0,...HO],[.5,...HO],[.55,12,-6],[.6,4,-6.4],[.64,10.1,2.9],[.7,7.6,2.9,4.15],[.72,7.1,2.9,4.15],[.75,6.6,-2.6,4.15],[1,6.6,-2.6,4.15]]},hide:ph=>ph>.75,
@@ -2651,8 +2868,8 @@ const actors=[
   const tarea=r.fuga_encontrada?'Fuga atendida':r.afex_reparado?'Supresión revisada':'Equipo en mantención';
   return[`${r.camion}: ${tarea}`,''];
  }},
-{name:'Supervisor',rol:'sup',vest:'#2e7dd1',hat:'#ffffff',face:Math.PI,keys:T=>{const o=T.ovcc[0];if(!o)return[[0,...HS],[1,...HS]];const p=o.control==='PC04'?[HS,[-17.6,-10.4]]:o.control==='MC02'?[HS,[-11,-6.6],[12,-7.5],[27.4,-6]]:[HS,[-11,-6.6],[0,-6.6]];return[...rt(.16,.3,p),[.48,...p[p.length-1]],...rt(.5,.64,p.slice().reverse()),[1,...HS]]},
- bub:(T,ph)=>{const C=T.conducta||{},o=T.ovcc[0];if(ph<.18||ph>.48)return null;if(!o)return C.supOficina?['Presión por producción: hoy no sale a terreno','warn']:null;
+{name:'Supervisor',rol:'sup',vest:'#2e7dd1',hat:'#ffffff',face:Math.PI,keys:T=>{const o=T.ovcc[0];if(!o)return[[0,...HS],[1,...HS]];const p=o.control==='PC04'?[HS,[-17.6,-10.4]]:o.control==='MC02'?[HS,[-11,-6.6],[12,-7.5],[27.4,-6]]:[HS,[-11,-6.6],[0,-6.6]];return[...rt(.75,.92,p),[1,...p[p.length-1]]]},
+ bub:(T,ph)=>{const C=T.conducta||{},o=T.ovcc[0];if(!o)return ph>=.18&&ph<=.48&&C.supOficina?['Presión por producción: hoy no sale a terreno','warn']:null;if(!visibleFase(o.ph??PH_OVCC,ph))return null;
   return[`OVCC ${o.control}: `+(o.enviado?(o.no?`${o.no} "No"`:'todo "Sí"'):'en borrador')+(o.detecto?' (encuentra la falla)':'')+(T.ovcc.length>1?` · ${T.ovcc.length-1} más hoy`:''),o.detecto?'ok':'']}},
 {name:'Mantenedor',rol:'mant',vest:'#d9e021',hat:'#ffffff',face:0,keys:()=>[[0,...H3],[.3,...H3],[.36,11,7.6],[.42,16,-13.5],[.5,16,-13.5],[.56,11,7.6],[.62,...H3],[1,...H3]],bub:()=>null}];
 const WELD=[-23,-11.6];
@@ -2686,7 +2903,7 @@ function seguir(id){followId=id;vista='seg';autoYaw=true;const t=tByID(id),p=t.p
 $('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)irVista(b.dataset.v)});
 $('tcard').addEventListener('click',e=>{if(e.target.id==='tClose'){followId=null;$('tcard').hidden=true;if(vista==='seg')irVista('gen');mark()}});
 function tarjeta(){if(!followId){$('tcard').hidden=true;return}const i=Math.floor(cur),T=TS[i],t=tByID(followId),A=new Map(T.flota.afex),F=new Map(T.flota.fuga);
- const enT=T.taller.find(r=>r.camion===followId),am=T.amagos.find(a=>a.camion===followId),vivo=i===TS.length-1?SIM.flota.find(c=>c.id===followId):null;
+ const enT=T.taller.find(r=>r.camion===followId),am=amagosEnFase(T,cur-i).find(a=>a.camion===followId),vivo=i===TS.length-1?SIM.flota.find(c=>c.id===followId):null;
  const ret=T.retenciones.find(r=>r.camion===followId&&cur-i>=r.ph);const donde=ret?'Fuera de servicio · aviso a despacho':enT?'En el taller este turno':am?(am.supresor_ok?'Detenido: amago':'Detenido: incendio'):t.cargado?(t.k===0?'Cargado con mineral, rumbo al chancado':'Con lastre, rumbo al botadero'):(t.k===0?'Vacío, rumbo a la pala del fondo del rajo':'Vacío, rumbo a la pala de lastre');
  const sup=A.has(followId)?`<p class="bad">Supresor: ${esc(A.get(followId))}${vivo&&vivo.afex?` desde el ${tlabel(vivo.afex_t)}; ${miss(vivo.afex_pre,vivo.afex_tal,vivo.afex_ovcc,'verlo')}`:''}.</p>`:'<p class="ok">Supresor: operativo.</p>';
  const fg=F.has(followId)?`<p class="bad">Fuga en ${esc(art(F.get(followId)))}${vivo&&vivo.fuga?` desde el ${tlabel(vivo.fuga_t)}; ${miss(vivo.fuga_pre,vivo.fuga_tal,vivo.fuga_ovcc,'verla')}`:''}.</p>`:'<p class="ok">Sin fugas.</p>';
@@ -2702,7 +2919,7 @@ $('layers').addEventListener('change',e=>{capa[e.target.dataset.c]=e.target.chec
 
 // ---------- overlay HTML ----------
 const ZLBL=[['RAJO PRINCIPAL',[SI.pit[0],SI.pit[1]+120,SI.pit[2]]],['RAMPA PRINCIPAL',[RM[0],RM[1]+30,RM[2]]],['PALA DE MINERAL',[PALAS[0].p[0],PALAS[0].p[1]+26,PALAS[0].p[2]]],['PALA DE LASTRE',[PALAS[1].p[0],PALAS[1].p[1]+26,PALAS[1].p[2]]],
- ['CHANCADO PRIMARIO',tp(at(CR.p,CR.yaw),[18,44,0],1)],['BOTADERO',[BOT.q[0],BOT.q[1]+30,BOT.q[2]]],['PLANTA CONCENTRADORA',[PL[0]+100,PL[1]+70,PL[2]-100]],['ACOPIO',[ACO[0],ACO[1]+50,ACO[2]]],['PILAS DE LIXIVIACIÓN',[-1180,60,-1000]],['TALLER 797',[WS[0],WS[1]+17,WS[2]]],['PETROLERA',[FS[0],FS[1]+12,FS[2]]]];
+ ['CHANCADO PRIMARIO',tp(at(CR.p,CR.yaw),[18,44,0],1)],['BOTADERO',[BOT.q[0],BOT.q[1]+30,BOT.q[2]]],['PLANTA CONCENTRADORA',[PL[0]+100,PL[1]+70,PL[2]-100]],['ACOPIO',[ACO[0],ACO[1]+50,ACO[2]]],['PILAS DE LIXIVIACIÓN',[-1180,60,-1000]],['TALLER DE CAEX',[WS[0],WS[1]+17,WS[2]]],['PETROLERA',[FS[0],FS[1]+12,FS[2]]]];
 ov.innerHTML=ZLBL.map(z=>`<div class="lbl" hidden>${z[0]}</div>`).join('')+TRK.map(()=>'<div class="mk" hidden></div>').join('')+actors.map(()=>'<div class="pb" hidden><i class="e"><span></span></i><i class="s"><span></span></i></div>').join('')+Array.from({length:8},()=>'<div class="bub" hidden></div>').join('')+'<div class="terr" id="terrMsg">Cargando el relieve…</div>';
 const lblEls=[...ov.querySelectorAll('.lbl')],mkEls=[...ov.querySelectorAll('.mk')],pbEls=[...ov.querySelectorAll('.pb')],bubEls=[...ov.querySelectorAll('.bub')];
 let W=1,H=1,PV,eye;
@@ -2853,7 +3070,13 @@ function pmChoca(x,z,fy,r,h,paso,pers){const L=pmCelda(x,z);if(!L)return null;
 const PMO={L:[],n:[]};
 function pmObs(p,yaw,hl,hw,dx,h){if(!PM.on)return;const c=Math.cos(yaw),s=Math.sin(yaw);PMO.n.push({x:p[0]+c*(dx||0),z:p[2]-s*(dx||0),y:p[1],c,s,hl,hw,h:h||5})}
 function pmObsCirc(p,r,h){if(PM.on)PMO.n.push({x:p[0],z:p[2],y:p[1],r,h:h||5})}
-function pmEnObs(x,z,y,r){for(const o of PMO.L){if(y>o.y+o.h+.5||y<o.y-3)continue;const dx=x-o.x,dz=z-o.z;
+function pmEnObs(x,z,y,r,peaton=false){
+ if(peaton&&PM.V.listo){
+  const V=PM.V,dx=x-V.p[0],dz=z-V.p[2],c=Math.cos(V.yaw),s=Math.sin(V.yaw);
+  if(y>=V.y-.6&&y<=V.y+2.02&&Math.abs(dx*c-dz*s)<=2.72+r&&Math.abs(dx*s+dz*c)<=.98+r)
+   return{tipo:'C-07',h:2};
+ }
+ for(const o of PMO.L){if(y>o.y+o.h+.5||y<o.y-3)continue;const dx=x-o.x,dz=z-o.z;
  if(o.r!=null){if(dx*dx+dz*dz<(o.r+r)**2)return o;continue}const lx=dx*o.c-dz*o.s,lz=dx*o.s+dz*o.c;if(Math.abs(lx)<o.hl+r&&Math.abs(lz)<o.hw+r)return o}return null}
 // ---------- rutas de los CAEX en una grilla (para saber si estás en una ruta y el límite de velocidad) ----------
 const PMR=(()=>{const G=new Map(),C=40;LOOPS.forEach((R,k)=>{for(let i=0;i<R.pts.length;i++){const a=R.pts[i],key=pmK(Math.floor(a[0]/C),Math.floor(a[2]/C));let l=G.get(key);if(!l)G.set(key,l=[]);l.push(k,i)}});return{G,C}})();
@@ -2909,9 +3132,9 @@ function pmPie(dt,inp){const fx=Math.sin(PM.ver),fz=Math.cos(PM.ver),rx=-Math.co
  if(PM.vel>.02&&l>.05){mx/=l;mz/=l;const st=PM.vel*dt,y=PM.p[1];
   const prueba=(ax,az)=>{const nx=PM.p[0]+ax*st,nz=PM.p[2]+az*st,g=pmPiso(nx,nz,y,.5,true);if(g==null)return'fuera';
    const gt=alt(nx,nz);if(g===gt&&g-y>st*1.25+.02)return'pendiente';   // talud del relieve demasiado empinado (las escaleras y pisos son cajas)
-   if(y-g>2.2)return'borde';const c=pmChoca(nx,nz,y,.3,1.75,.5,true);if(c)return'muro';if(pmEnObs(nx,nz,y,.35))return'equipo';return[nx,nz,g]};
+   if(y-g>2.2)return'borde';const c=pmChoca(nx,nz,y,.3,1.75,.5,true);if(c)return'muro';if(pmEnObs(nx,nz,y,.35,true))return'equipo';return[nx,nz,g]};
   let r=prueba(mx,mz);if(!Array.isArray(r)){const r2=Math.abs(mx)>.2?prueba(Math.sign(mx),0):null,r3=Math.abs(mz)>.2?prueba(0,Math.sign(mz)):null;
-   const ok=[r2,r3].find(Array.isArray);if(ok)r=ok;else{if(r==='borde')pmAviso('Borde de banco: no te acerques al pretil ni al borde. Caída de altura.');else if(r==='equipo')pmAviso('Equipo en movimiento: aléjate y espera a que el operador te vea.');else if(r==='pendiente')pmAviso('Talud muy empinado: no se puede subir a pie.','warn');PM.vel*=.3}}
+   const ok=[r2,r3].find(Array.isArray);if(ok)r=ok;else{if(r==='borde')pmAviso('Borde de banco: no te acerques al pretil ni al borde. Caída de altura.');else if(r==='equipo')pmAviso('Equipo bloquea el paso. Rodéalo y mantén distancia.');else if(r==='pendiente')pmAviso('Talud muy empinado: no se puede subir a pie.','warn');PM.vel*=.3}}
   if(Array.isArray(r)){PM.p[0]=r[0];PM.p[2]=r[1];PM.fase+=st*Math.PI/.74}}
  // altura: sube los escalones y cae con gravedad
  const g=pmPiso(PM.p[0],PM.p[2],PM.p[1],.55,true);if(g!=null){if(g>PM.p[1]){PM.p[1]=Math.min(g,PM.p[1]+Math.max(3.5*dt,(g-PM.p[1])*dt*14));PM.vy=0}
@@ -3201,7 +3424,7 @@ function npcAvisosCamion(T,ph,taller,primero,tM,t2M,tx){
 let last=performance.now(),acc={f:0,s:0,w:0},flewFire=-1,heldIdx=-1;
 const ease=u=>u*u*(3-2*u);
 onTurnHook=(i)=>{panels(i);nowLevels(TS[i]);if(semanas().length!==stripWeeks)buildStrip();if(followId)tarjeta()};
-resetHook=()=>{ubicarFlota();for(const v of ALJIBES_TRAFICO){v.u=v.uBase;v.qTrafico=null;v.retirada=0}followId=null;$('tcard').hidden=true;for(const p of PART)p.l=0;if(typeof apagarFuego==='function')apagarFuego()};
+resetHook=()=>{camPrev=null;ubicarFlota();for(const v of ALJIBES_TRAFICO){v.u=v.uBase;v.qTrafico=null;v.retirada=0}followId=null;$('tcard').hidden=true;for(const p of PART)p.l=0;if(typeof apagarFuego==='function')apagarFuego()};
 function huella(p,yaw,hl,hw){const c=Math.cos(yaw),sn=-Math.sin(yaw);return{x:p[0],z:p[2],y:p[1],ax:[c,sn],ay:[-sn,c],hl,hw}}
 function choca(A,B){for(const v of[A.ax,A.ay,B.ax,B.ay]){const ra=A.hl*Math.abs(A.ax[0]*v[0]+A.ax[1]*v[1])+A.hw*Math.abs(A.ay[0]*v[0]+A.ay[1]*v[1]),rb=B.hl*Math.abs(B.ax[0]*v[0]+B.ax[1]*v[1])+B.hw*Math.abs(B.ay[0]*v[0]+B.ay[1]*v[1]);
  if(Math.abs((B.x-A.x)*v[0]+(B.z-A.z)*v[1])>ra+rb)return false}return true}
@@ -3235,11 +3458,30 @@ function colocarAljibes(activos){
   }
  }
 }
-function pasoCAEXConApoyo(t,paso){
+function reservarHuecosCAEX(activos,fijos){
+ const ocupados=fijos.map(huellaCAEXTrafico);
+ const prioridad=[...activos].sort((a,b)=>Number(!!a.enTallerAnterior)-Number(!!b.enTallerAnterior)||a.k-b.k||a.id.localeCompare(b.id));
+ const poses=new Map();
+ for(const t of prioridad){
+  const h=huellaCAEXTrafico(t);
+  if(!ocupados.some(o=>cercanasTrafico(h,o)&&choca(h,o))){poses.set(t,h);ocupados.push(h);continue}
+  let q=null,k=0,u=t.u;
+  for(let d=1;d<=LOOPS[t.k].L/2&&!q;d+=1){
+   for(const d0 of [-d,d]){
+    const p=poseCAEXTrafico(t,u+d0),x=huellaCAEXTrafico(p);
+    if(!ocupados.some(o=>cercanasTrafico(x,o)&&choca(x,o))){q=p;k=d0;break}
+   }
+  }
+  if(q){t.u+=k;t.p=q.p;t.yaw=q.yaw;const x=huellaCAEXTrafico(q);poses.set(t,x);ocupados.push(x)}
+  else poses.set(t,h);
+ }
+ return poses
+}
+function pasoCAEXConApoyo(t,paso,extra=[]){
  if(paso<=0)return paso;
  const cerca=ALJIBES_TRAFICO.filter(v=>v.qTrafico&&Math.abs(t.p[1]-v.qTrafico.p[1])<8&&Math.hypot(t.p[0]-v.qTrafico.p[0],t.p[2]-v.qTrafico.p[2])<35);
- if(!cerca.length)return paso;
- const H=cerca.map(v=>huellaAljibe(v.qTrafico)),N=Math.max(1,Math.ceil(paso/.4));let libre=0;
+ if(!cerca.length&&!extra.length)return paso;
+ const H=[...cerca.map(v=>huellaAljibe(v.qTrafico)),...extra],N=Math.max(1,Math.ceil(paso/.4));let libre=0;
  for(let k=1;k<=N;k++){const d=paso*k/N,q=huellaCAEXTrafico(poseCAEXTrafico(t,t.u+d));
   if(H.some(h=>cercanasTrafico(q,h)&&choca(q,h)))break;
   libre=d
@@ -3262,21 +3504,32 @@ function avanzarAljibes(activos,dt,vel){
  }
 }
 
-function frame(now){const elapsed=Math.min(Math.max(0,(now-last)/1000),1),dt=Math.min(elapsed,.05);last=now; // tope de 1 s: si la pestaña estuvo oculta, la simulación no salta hacia adelante
+function frame(now){const elapsed=Math.min(Math.max(0,(now-last)/1000),speed<1?Infinity:1),dt=Math.min(elapsed,.05);last=now; // modo real: reloj sin tope; física 3D acotada por cuadro
  let i=Math.floor(cur);const T0=TS[i];
- const slow=stopFire&&T0&&T0.amagos.length,eff=slow?Math.min(1,speed):speed,REALT=speed<1,fm=REALT?1:Math.min(eff,2);
+ // Al continuar desde la tarjeta, da tiempo a ver la secuencia de respuesta.
+ // Tiempo real conserva su velocidad; el resto de la escena usa el reloj habitual.
+ const slow=stopFire&&T0&&T0.amagos.length,enSecuencia=slow&&visibleFase(T0.amagos[0].ph,cur-i);
+ const eff=slow?Math.min(enSecuencia?.125:1,speed):speed,REALT=speed<1,fm=REALT?1:Math.min(eff,2);
  avanzarReloj(elapsed,eff);
  i=Math.floor(cur);const T=TS[i],ph=cur-i;
- if(i!==lastIdx){lastIdx=i;onTurnHook(i);flewFire=-1}
- const am=T.amagos[0],amT=am?tByID(am.camion):null;
- if(stopFire&&am&&ph>=.92&&!shown.has(i)){shown.add(i);setPlay(false);const e=$('evc');e.innerHTML=cardHTML(i,am);e.hidden=false}
- const fast=playing&&eff>=16,pv=fast?.4:ph,night=T.turno==='Noche',ef=Math.max(0,Math.min(1,(ph-.2)/.7));
+ if(i!==lastIdx){restaurarCamaraAmago();lastIdx=i;onTurnHook(i);flewFire=-1;acc.f=acc.s=acc.w=0;for(const p of PART)p.l=0;apagarFuego()}
+ panels(i);
+ const amagosVisibles=amagosEnFase(T,ph),am=amagosVisibles[0],amT=am?tByID(am.camion):null;
+ if(stopFire&&am&&!shown.has(i))mostrarTarjetaAmago(i,am);
+ const fast=playing&&eff>=16,pv=fast?.4:ph,night=T.turno==='Noche';
+ const ef=am?Math.max(0,Math.min(1,(ph-am.ph)/Math.max(1e-9,1-am.ph))):0;
  // camiones en ruta (los del taller salen de la ruta durante el turno; el del amago se detiene)
- const taller=new Set(T.taller.map(r=>r.camion)),retenidos=new Set(T.retenciones.filter(r=>ph>=r.ph).map(r=>r.camion)),parados=new Set([...T.amagos.map(a=>a.camion),...retenidos]);
+ const taller=new Set(T.taller.map(r=>r.camion)),retenidos=new Set(T.retenciones.filter(r=>ph>=r.ph).map(r=>r.camion)),parados=new Set([...amagosVisibles.map(a=>a.camion),...retenidos]);
  const vel=playing?(REALT?8.5:36*fm):0;   // en tiempo real ~30 km/h en plano (el factor del tramo baja a ~15 km/h cargado en subida)
  const activos=TRK.filter(t=>!taller.has(t.id));
+ const fija=FRENTES.map(f=>f.camion),r0=T.taller[0];
+ const tx=pv<.12?60*(1-ease(pv/.12)):pv<.76?0:130*Math.min(1,((pv-.76)/.22)**2);
+ if(r0&&tx<80)fija.push({p:OFFS(tx,0,0),yaw:0});
+ if(T.taller[1])fija.push({p:OFFS(52,0,13),yaw:Math.PI});
  for(const t of activos){const p=poseCAEXTrafico(t,t.u);t.p=p.p;t.yaw=p.yaw}
- colocarAljibes(activos);
+ const huellas=reservarHuecosCAEX(activos,fija);
+ for(const t of TRK)t.enTallerAnterior=taller.has(t.id);
+ colocarAljibes([...activos,...fija]);
  // huellas: un camión no avanza si 10 m más adelante chocaría con otro (cruces, retornos y empalmes);
  // si los dos se estorban, pasa primero el de mineral (y entre iguales, el de número menor)
  const HU=new Map();for(const t of activos){const q=enRuta(t.k,t.u+10);HU.set(t,{a:huella(t.p,t.yaw,7.25,3.6),f:huella(q.p,q.yaw,8.25,4.1),y:q.p[1]})}
@@ -3293,16 +3546,22 @@ function frame(now){const elapsed=Math.min(Math.max(0,(now-last)/1000),1),dt=Mat
   gap=Math.min(gap,pmObstaculoRuta(t,hx,hz));   // modo persona: la simulación detiene el CAEX si hay una persona o camioneta adelante
   const paso=vel*dt*t.sf;plan.set(t,gap-paso>34?paso:gap>34?gap-34:0)}
  // 2) en cruces y retornos cede el paso; si los dos se estorban y ambos pueden moverse, pasa el que manda
- for(const t of activos){const st=plan.get(t);if(!st)continue;
+ for(const t of [...activos].sort((a,b)=>a.k-b.k||a.id.localeCompare(b.id))){const st=plan.get(t);if(!st)continue;
   let cede=false;for(const o of activos){if(o===t||!estorba(t,o))continue;if(manda(t,o)&&estorba(o,t)&&plan.get(o)>0)continue;cede=true;break}
   if(cede){t.cede=(t.cede||0)+dt;if(t.cede<12)continue}else t.cede=0;
-  t.u+=pasoCAEXConApoyo(t,pasoCarga(t,st,fast))}
+  const prox=t.p,h=[...fija.map(huellaCAEXTrafico),...[...huellas].filter(([o])=>o!==t).map(([,q])=>q)].filter(q=>Math.abs(prox[1]-q.y)<8&&Math.hypot(prox[0]-q.x,prox[2]-q.z)<40);
+  t.u+=pasoCAEXConApoyo(t,pasoCarga(t,st,fast),prox);
+  const p=poseCAEXTrafico(t,t.u);huellas.set(t,huellaCAEXTrafico(p))
+ }
  avanzarPalas(playing?dt*fm:0,fast,REALT);avanzarPerfos(playing&&!fast?dt*fm:0,REALT);TDOZ+=playing?dt*fm:0;avanzarApoyo(playing&&!fast?dt*fm:0,REALT);
+ // Confirma la posición de reposo al salir de un viraje discontinuo o al cambiar de turno.
+ for(const t of activos){const p=poseCAEXTrafico(t,t.u);t.p=p.p;t.yaw=p.yaw}
+ reservarHuecosCAEX(activos,fija);
  for(const t of TRK){
   const q=sobreSuelo(enRuta(t.k,t.u),4.5,3.05);t.p=q.p;t.yaw=q.yaw;t.pitch=q.pitch;t.cargado=q.cargado;t.enRajo=q.enRajo;t.sf=q.sf;t.m=matrizRodado(q);registrarRodado(t,t.m)}
- avanzarAljibes(activos,playing?dt:0,REALT?.45:fm);
+ avanzarAljibes([...activos,...fija],playing?dt:0,REALT?.45:fm);
  pmPaso(dt,now,T);
- if(am&&stopFire&&ph>=.12&&flewFire!==i&&!fast&&!PM.on){flewFire=i;camPrev={vista,followId,goal:{t:cam.t.slice(),dist:cam.dist,yaw:cam.yaw,pitch:cam.pitch}};followId=am.camion;vista='seg';autoYaw=true;const fy=amT.yaw,ex=Math.cos(fy)+Math.sin(fy),ez=-Math.sin(fy)+Math.cos(fy);cam.goal={t:amT.p.slice(),dist:52,yaw:amT.enRajo?yawRajo(amT.p):Math.atan2(ex,ez),pitch:amT.enRajo?.5:.36};mark();tarjeta()}
+ if(amT&&stopFire&&flewFire!==i&&!fast&&!PM.on){flewFire=i;camPrev={equipo:am.camion,vista,followId,goal:{t:cam.t.slice(),dist:cam.dist,yaw:cam.yaw,pitch:cam.pitch}};followId=am.camion;vista='seg';autoYaw=true;const fy=amT.yaw,ex=Math.cos(fy)+Math.sin(fy),ez=-Math.sin(fy)+Math.cos(fy);cam.goal={t:amT.p.slice(),dist:52,yaw:amT.enRajo?yawRajo(amT.p):Math.atan2(ex,ez),pitch:amT.enRajo?.5:.36};mark();tarjeta()}
  // cámara (en el modo persona la pone la persona o la camioneta)
  if(PM.on)pmCamara(W/H);else{
  if(followId){const t=tByID(followId);if(!cam.goal)cam.goal={t:t.p.slice(),dist:cam.dist,yaw:null};cam.goal.t=[t.p[0],t.p[1]+3,t.p[2]];if(autoYaw&&t.enRajo){cam.goal.yaw=yawRajo(t.p);cam.goal.pitch=Math.max(cam.pitch,.45)}}
@@ -3338,7 +3597,7 @@ function frame(now){const elapsed=Math.min(Math.max(0,(now-last)/1000),1),dt=Mat
  for(const s of stat)draw(s,WM,s.zone==='win'&&night?hex('#1a2838'):s.col,s.zone==='win'&&!night?.35:0);
  // palas
  const sw=now/1000;PALAS.forEach((p,k)=>{const ang=playing?.55*(.5-.5*Math.cos(sw*.9+k*2)):.3;dibujarPala(p.p,p.y,ang,'P'+k,CICLO_P[k],k===0?ORE:WASTE)});
- dibujarPerfos();dibujarApoyo(TDOZ,REALT,!!(T.amagos.length&&ph>=.15),now);dibujarPM(now,night);
+ dibujarPerfos();dibujarApoyo(TDOZ,REALT,!!(am&&(!am.supresor_ok||ef<.5)),now);dibujarPM(now,night);
  // camiones en ruta
  const A=new Set(T.flota.afex.map(a=>a[0]));
  for(const t of TRK){if(taller.has(t.id))continue;const sel=t.id===followId,e=retenidos.has(t.id)?pulse*.7:sel?pulse*.5:0;pmObs(t.p,t.yaw,8.2,4.9,.1,8);
@@ -3349,7 +3608,7 @@ function frame(now){const elapsed=Math.min(Math.max(0,(now-last)/1000),1),dt=Mat
  if(cam.dist>1100){const s=cam.dist*.0042;for(const t of TRK){if(taller.has(t.id))continue;const pa=parados.has(t.id)&&(ph>.1||retenidos.has(t.id));
   draw(unit,M.mul(M.T(t.p[0],t.p[1]+s*1.4+5,t.p[2]),M.mul(M.RY(.785),M.S(s,s,s))),pa?[1,.3,.12]:t.cargado?[1,.76,.18]:[.96,.95,.9],pa?1.2+pulse*2:.9)}}
  // camión del taller: entra en reversa, se atiende y sale; el segundo espera en la explanada
- const r0=T.taller[0],tx=pv<.12?60*(1-ease(pv/.12)):pv<.76?0:130*Math.min(1,((pv-.76)/.22)**2),parked=tx===0;
+ const parked=tx===0;
  const prevBad=i>0&&TS[i-1].flota.afex.some(a=>a[0]===r0.camion);
  const afexBad=(r0.llega_con.includes('afex')&&!(r0.afex_reparado&&pv>.36))||(r0.afex_descargado&&pv>.4)||(prevBad&&!r0.afex_reparado);
  const tM=M.mul(WM,M.T(tx,0,0));registrarRodado("bahia-"+r0.camion,tM);
@@ -3359,22 +3618,22 @@ function frame(now){const elapsed=Math.min(Math.max(0,(now-last)/1000),1),dt=Mat
  // personas
  const bubs=[],cerca=cam.dist<160&&Math.hypot(cam.t[0]-WS[0],cam.t[2]-WS[2])<120;
  actors.forEach((a,k)=>{const el=pbEls[k];if(a.hide&&a.hide(pv)){el.hidden=true;return}const q=kf(a.keys(T),pv),C=T.conducta||{};
-  const paso=a.rol==='mant'?(C.mantApurado?1.6:C.mantCansado?.65:1):a.rol==='op'?(C.opMedias?.65:1):1;
+  const paso=a.rol==='mant'?(C.mantApurado?1.6:C.mantCansado?.65:1):1;
   const yaw=q.yaw==null?a.face:q.yaw,wp=OFFS(q.x,q.y,q.z);person(a,wp[0],wp[1],wp[2],yaw,q.mv&&!fast?now/1000*8*paso:0,false);pmObsCirc(wp,.35,1.8);
   const lv=T.niveles[a.rol];if(cerca&&capa.barras&&!fast&&(lv.e||lv.s)){const r=place(el,[wp[0],wp[1]+3.3,wp[2]],true);if(r){const sp=el.querySelectorAll('span');sp[0].style.width=lv.e+'%';sp[1].style.width=lv.s+'%';el.title=`${a.name}: estrés ${lv.e}, sueño ${lv.s}`}}else el.hidden=true;
   if(!fast&&cerca&&capa.globos){const b=a.bub(T,pv);if(b)bubs.push([b[0],b[1],[wp[0],wp[1]+4.4,wp[2]]])}});
  npcDibujar(T,ph,night,now,fast);
  if(!fast&&capa.globos)bubs.unshift(...npcAvisosCamion(T,ph,taller,r0.camion,tM,t2M,tx));
  const wd=OFFS(WELD[0],0,WELD[1]);person({vest:'#7a8288',hat:'#2a2d30'},wd[0],wd[1],wd[2],Math.PI,0,true);
- if(!fast&&cerca&&capa.globos){const hz=T.hazards.find(h=>h.control==='PC04');if(hz&&ph>.3&&ph<.55)bubs.push([`Hazard: ${hz.titulo}`,'',[wd[0],wd[1]+2.9,wd[2]]])}
+ if(!fast&&cerca&&capa.globos){const hz=T.hazards.find(h=>h.control==='PC04'&&visibleFase(h.ph,ph));if(hz&&ph<.64)bubs.push([`Hazard: ${hz.titulo}`,'',[wd[0],wd[1]+2.9,wd[2]]])}
  dibujarPMvidrios();
  // amago en ruta: fuego, humo, supresor y escape del operador
  let fl=0,sm=0,wh=false,F0=null,F1=null,FS1=null;
- const showF=am&&ph>=.15&&amT;
+ const showF=!!amT;
  if(showF){F0=tp(amT.m,[5.6,2.4,0],1);F1=tp(amT.m,[5.2,4.2,-.6],1);FS1=tp(amT.m,[5.2,5.4,0],1);
-  if(am.supresor_ok){fl=ef<.12?0:ef<.3?(ef-.12)/.18*.6:ef<.42?.6*(1-(ef-.3)/.12):0;sm=ef<.05?0:ef<.3?(ef-.05)/.25:Math.max(0,1-(ef-.3)/.45);wh=ef>.3&&ef<.45}else{fl=ef<.12?0:Math.min(1,(ef-.12)/.4);sm=Math.min(1,ef/.3)}
+  if(am.supresor_ok){fl=ef<.3?.18+ef/.3*.42:ef<.52?.6*(1-(ef-.3)/.22):0;sm=ef<.3?ef/.3:Math.max(0,1-(ef-.3)/.45);wh=ef>=.3&&ef<.52}else{fl=Math.min(1,.18+ef/.4);sm=Math.min(1,ef/.3)}
   const txt=ef<.12?[`Fuga en ${art(am.fuga)}: se enciende`,'bad']:am.supresor_ok?(ef<.3?['Se activa el supresor','']:ef<.6?['El supresor apaga el amago','ok']:null):(ef<.38?[am.supresor==='operativo'?'El supresor no se activa':`Supresor ${am.supresor}: no funciona`,'bad']:am.resultado.startsWith('S10')?['S10: operador atrapado en la cabina','bad']:null);
-  if(txt&&ph<.97&&capa.globos)bubs.push([txt[0],txt[1],tp(amT.m,[3,12,0],1)]);
+  if(txt&&capa.globos)bubs.push([txt[0],txt[1],tp(amT.m,[3,12,0],1)]);
   // el operador escapa: con el CAEX nuevo sale de la cabina y baja por la escalera de escape (MC02), en la esquina delantera izquierda
   if(!am.autonomo&&!am.supresor_ok&&!am.resultado.startsWith('S10')&&ef>.38){const q=kf(CAEX_D?[[.38,4.9,-3.0,4.55],[.42,6.4,-4.3,4.55],[.47,6.4,-4.85,.2],[.7,9.5,-20,0]]:[[.38,5.2,-2.8,4.15],[.44,7.6,2.9,4.15],[.5,9.6,2.9,0],[.7,11,18,0]],ef),wp=tp(amT.m,[q.x,q.y,q.z],1),nx=tp(amT.m,[q.x+.01,q.y,q.z+.5],1);
    person({vest:'#f08a18',hat:'#f2b705'},wp[0],wp[1],wp[2],Math.atan2(nx[0]-wp[0],nx[2]-wp[2]),q.mv?now/1000*10:0,false);if(ef<.8&&capa.globos)bubs.push(['El operador escapa','ok',[wp[0],wp[1]+3,wp[2]]])}}
@@ -3470,7 +3729,12 @@ addEventListener('keyup',e=>teclas.delete(e.key.toLowerCase()));addEventListener
   if(gi){cam.yaw+=gi*1.3*dt;autoYaw=false;if(cam.goal)cam.goal.yaw=null}
   if(zm){if(!followId)libre();acercar(Math.exp(zm*1.4*dt),followId?null:cam.t.slice())}}
  requestAnimationFrame(mover)})(tk0);
-$('evc').addEventListener('click',e=>{if(e.target.id==='bGo'&&camPrev){followId=camPrev.followId;vista=camPrev.vista;cam.goal=camPrev.followId?null:camPrev.goal;camPrev=null;if(!followId)$('tcard').hidden=true;mark()}});
+function restaurarCamaraAmago(){
+ if(!camPrev)return;
+ const p=camPrev;camPrev=null;
+ if(PM.on||followId!==p.equipo||vista!=='seg')return;
+ followId=p.followId;vista=p.vista;cam.goal=p.goal;if(!followId)$('tcard').hidden=true;mark()
+}
 requestAnimationFrame(frame);
 }
 const npcPanel=$('npcPanel'),npcSel=$('npcSel'),npcFicha=$('npcFicha'),npcEventos=$('npcEventos');
@@ -3492,7 +3756,7 @@ function npcRutina(T,p,ph){
  const urg=gr||e.pres>=65, ini=urg?.09:.14, fin=ini+(.14/p.ritmo),ret=urg?.79:.67;
  const listo=f>=fin&&f<ret, ida=f>=ini&&f<fin,vuelta=f>=ret&&f<ret+.14;
  const mov=ida?(f-ini)/(fin-ini):listo?1:vuelta?1-(f-ret)/.14:0;
- const historia=N.reg.find(x=>x.id===p.i&&Math.abs(x.ph-ph)<.10);
+ const historia=N.reg.find(x=>x.id===p.i&&visibleFase(x.ph,ph)&&ph-x.ph<.10);
  const tarea=historia?historia.tarea:p.i===0&&urg?'Coordina retenciones y prioridades':gr&&listo?'Atiende CAEX asignado':(f>=ini&&f<ret?npcPuestos[p.i]:npcRoleTasks[p.rol][f<ini?0:3]);
  return{mov,camina:ida||vuelta,vuelta,tarea,e,historia};
 }
@@ -3504,7 +3768,7 @@ function npcTurno(){
  const ficha=`<p><strong>${p.id} · ${esc(p.nombre)}</strong><br>${esc(p.zona)} · ${a.tarea}</p><p class="small">${p.anios} años de experiencia · ${p.cargo} en el cargo · ${e.descanso} h de descanso · ${p.curso}</p>`+
  bar('Fatiga',e.fatiga)+bar('Carga mental',e.demanda)+bar('Familiaridad',e.fam)+bar('Presión',e.pres)+bar('Atención',e.atencion);
  if(npcFicha.dataset.render!==ficha){npcFicha.innerHTML=ficha;npcFicha.dataset.render=ficha}
- const visible=N.reg.filter(d=>d.ph<=ph+.001),lista=(NPC_DEMO?visible:visible.filter(d=>d.id===p.i)).slice(-8).reverse();
+ const visible=N.reg.filter(d=>visibleFase(d.ph,ph)),lista=(NPC_DEMO?visible:visible.filter(d=>d.id===p.i)).slice(-8).reverse();
  const ev=lista.length?lista.map(d=>`<li><b>${NPC_CREW[d.id].id} · ${d.camion} · ${d.cc}</b><br>${d.accion} <small>· ${d.registro}</small></li>`).join(''):'<li>Sin decisiones visibles para esta selección hasta ahora.</li>';
  if(npcEventos.dataset.render!==ev){npcEventos.innerHTML=ev;npcEventos.dataset.render=ev}
  $('demoFin').hidden=!demoTerminada;
@@ -3516,7 +3780,7 @@ function npcTurno(){
 function npcDemo(modo){
  NPC_DEMO=modo;nuevaCorrida(710);cur=.055;lastIdx=-1;
  const d=TS[0].npc.reg.find(x=>/^(Inspección|Pre-uso)/.test(x.tarea));if(d)npcSeleccionar(d.id);
- window.npcSectorVista?.();npcTurno();renderDatos();
+ window.npcSectorVista?.();panels(0);npcTurno();renderDatos();
 }
 npcSel.addEventListener('change',()=>npcSeleccionar(npcSel.value));
 $('npcCam').addEventListener('click',()=>{if(!window.npcSectorVista?.())$('npcInfo').textContent='No hay un punto de cámara disponible en esta zona.';else $('npcInfo').textContent=''});
@@ -3527,14 +3791,35 @@ $('npcPaso').addEventListener('click',()=>{
  if(Math.floor(cur)===0&&cur<.26){cur=.31;lastIdx=-1}
  else if(Math.floor(cur)===0){if(TS.length<2)generar();cur=1.50;lastIdx=-1;if(NPC_DEMO==='detecta'){npcSeleccionar(6);window.npcSectorVista?.()}}
  else {terminarDemo();renderDatos();return}
- npcTurno();renderDatos();
+ panels(Math.floor(cur));npcTurno();renderDatos();
 });
 $('npcCsv').addEventListener('click',()=>{
  const F=fuente('corrida'),origen=F.demo?'Demostración guiada S10 · caso '+(F.demo==='detecta'?'A':'B'):'Corrida abierta';
- const cab=['Fecha','Turno','Trabajador','Equipo','Tarea','Control','Resultado','Registro','Presión del NPC (0-100)','Atención del NPC (0-100)','ID del evento o actividad','Hora simulada','Origen','Corte','Tipo de fila'];
- const rows=[cab];
- for(const T of TS.slice(0,F.hasta+1))for(const d of T.npc.reg)if(dentroCorte({t:T.t,ph:d.ph},F.hasta,F.ph))rows.push([T.fecha,T.turno,NPC_CREW[d.id].id,d.camion,d.tarea,d.cc,d.accion,d.registro,d.pres==null?'':Math.round(d.pres),d.atencion==null?'':Math.round(d.atencion),d.ref??'',relojTurno(T.turno,d.ph),origen,F.corte,'Decisión']);
- if(rows.length===1)rows.push([...Array(12).fill(''),origen,F.corte,'Metadatos: sin decisiones hasta el corte']);
+ const cab=['Fecha','Turno','Trabajador','Equipo','Tarea','Control','Resultado','Registro','Presión del NPC (0-100)','Atención del NPC (0-100)','ID del evento o actividad','Hora simulada','Origen','Corte','Tipo de fila','Fecha operativa del turno','Fecha calendario'];
+ const traza=[],marcas=new Map();
+ const agregar=(T,ph,r)=>{
+  const k=T.t+':'+ph;
+  let marca=marcas.get(k);
+  if(!marca){
+   const dt=marcaTurno(T.fecha,T.turno,ph),min=Math.min(1,Math.max(0,ph))*720;
+   // La hora visible está en minutos. El orden conserva también segundos y fracciones.
+   const instante=Date.parse(dt.utc.dt+'T00:00:00Z')+Math.round(dt.utc.h*1440)*60000+
+    Math.max(0,min-Math.floor(min+1e-8))*60000;
+   marca={instante,fecha:dt.fecha,hora:dt.hora};marcas.set(k,marca)
+  }
+  traza.push({instante:marca.instante,orden:traza.length,
+   fila:[marca.fecha,T.turno,...r.slice(0,9),marca.hora,origen,F.corte,r[9],T.fecha,marca.fecha]})
+ };
+ for(const T of TS.slice(0,F.hasta+1)){
+  for(const d of T.npc.reg)if(dentroCorte({t:T.t,ph:d.ph},F.hasta,F.ph))
+   agregar(T,d.ph,[NPC_CREW[d.id].id,d.camion,d.tarea,d.cc,d.accion,d.registro,d.pres==null?'':Math.round(d.pres),d.atencion==null?'':Math.round(d.atencion),d.ref??'','Decisión']);
+  for(const a of amagosEnFase(T,T.t===F.hasta?F.ph:1)){
+   const h=T.hazards.find(h=>h.control==='PC01'&&h.clase!=='Hazard'&&h.camion===a.camion&&h.ph===a.ph);
+   agregar(T,a.ph,['',a.camion,'Inicio del amago o incendio','PC01',a.resultado,h?.clase??'Evento simulado','','',h?.ev??'','Evento']);
+  }
+ }
+ const rows=[cab,...traza.sort((a,b)=>a.instante-b.instante||a.orden-b.orden).map(x=>x.fila)];
+ if(rows.length===1)rows.push([...Array(12).fill(''),origen,F.corte,'Metadatos: sin decisiones ni eventos hasta el corte','','']);
  const quote=v=>'"'+String(v).replaceAll('"','""')+'"';
  const u=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=u;a.download=`trazabilidad-npc-S10-${F.archivo}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(u),4000);
@@ -3569,9 +3854,9 @@ function slHabilitar(){
 function slMuestra(N,id,ph){
  const F=efectos(N.L),d=N.noche?1/P.fatiga_noche:1,s=npcFactor(N,id,ph);
  const m=(n,v)=>[n,Math.round(100*v)+'%'],rows=[];
- if(NPC_PREUSO.includes(id))rows.push(m('Pre-uso: detecta fuga',npcPPreuso(P.p_det_fuga,d,F,s)),m('Pre-uso: detecta falla AFEX',npcPPreuso(P.p_det_afex,d,F,s)));
+ if(NPC_PREUSO.includes(id))rows.push(m('Pre-uso: detecta fuga',npcPPreuso(P.p_det_fuga,d,F,s)),m('Pre-uso: detecta falla del supresor',npcPPreuso(P.p_det_afex,d,F,s)));
  if(id===NPC_MEC_FUGA)rows.push(m('Taller: detecta fuga',npcPTaller(d,F,s)));
- if(id===NPC_MEC_AFEX)rows.push(m('Taller: detecta falla AFEX',npcPTaller(d,F,s)));
+ if(id===NPC_MEC_SUPRESOR)rows.push(m('Taller: detecta falla del supresor',npcPTaller(d,F,s)));
  if(NPC_SUP.includes(id))rows.push(m('OVCC: detecta condición',npcPOvcc(F,s)),m('OVCC: probabilidad de envío',npcProb(.85*s.rep)));
  return{s,rows};
 }
