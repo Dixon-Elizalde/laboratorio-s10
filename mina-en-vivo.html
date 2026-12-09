@@ -217,6 +217,28 @@ details summary{cursor:pointer;font-weight:700;font-size:.84rem}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.header{grid-template-columns:minmax(0,1fr)}.stamp{text-align:left}.stage{height:520px}.app{padding:6px}}
 .recorrer{display:block;font-weight:650;font-size:13px;margin:14px 0 5px}#destino,#destinoPM{background:#192a32;color:#f2f5f6;border:1px solid #61727a;border-radius:6px;padding:6px;font:inherit;max-width:100%}#destino{width:100%}#destinoPM{font-size:12px;max-width:180px;pointer-events:auto}.pmtop{flex-wrap:wrap} @media(max-width:650px){#destinoPM{max-width:130px}}
 </style>
+<style>
+.npcCard{border-top:3px solid #52ceac}.npcCard h2{margin-bottom:.45rem}.npcCard select{width:100%;max-width:100%;background:#0e1721;color:#f5fbfa;padding:.46rem;border:1px solid #385064;border-radius:.35rem}
+.npcCard .npcctx{color:#c5d9e6;font-size:.78rem;line-height:1.43}.npcCard .npca{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0}.npcCard button{font-size:.74rem}.npcCard .npcrow{display:grid;grid-template-columns:6rem 1fr 2rem;align-items:center;gap:.3rem;font-size:.76rem;margin:.22rem 0}.npcrow meter{width:100%;accent-color:#5acbb5}.npcrow b{text-align:right;font-variant-numeric:tabular-nums}.npcCard .npclog{padding-left:1.25rem;font-size:.76rem;line-height:1.4;max-height:12rem;overflow:auto}.npclog li{padding:.23rem .1rem}.npclog small{color:#aad2c8}.npcCard #npcModo{color:#93eacb}.npcCard #npcFicha p{margin:.35rem 0}
+</style>
+
+<style>
+.sl-lab{border:1px solid #32475a;border-radius:10px;background:#0e1721;padding:.68rem;margin:.66rem 0}
+.sl-lab summary{cursor:pointer;color:#edf8fa;font-weight:700;letter-spacing:.015em}
+.sl-lab fieldset{margin:.55rem 0;padding:.46rem .53rem .34rem;border:1px solid #34495a;border-radius:8px;min-width:0}
+.sl-lab legend{font-size:.77rem;color:#d4eefa;padding:0 4px}.sl-lab legend b{color:#8fe4cd}
+.sl-lab .sl-row{display:grid;grid-template-columns:minmax(0,8.6rem) minmax(2.5rem,1fr) 2.9rem;gap:.32rem;align-items:center;margin:.45rem 0;font-size:.76rem}
+.sl-row input{width:100%;min-width:0;margin:0;accent-color:var(--sl-accent,#68d4ba)}
+.sl-row output{text-align:right;color:#eef9f9;font-weight:700;font-variant-numeric:tabular-nums}
+.sl-row.sl-off{opacity:.61}.sl-check{font-size:.75rem;color:#b5cbdc;display:flex;gap:.35rem;align-items:center}
+.sl-compare{background:#101e2b;border:1px solid #345164;border-radius:8px;padding:.5rem .6rem;margin:.55rem 0}
+.sl-compare table{width:100%;font-size:.73rem;border-collapse:collapse;color:#d9eaf4}.sl-compare th,.sl-compare td{text-align:right;padding:.25rem .15rem;border-bottom:1px solid #274052;font-variant-numeric:tabular-nums}
+.sl-compare td:first-child,.sl-compare th:first-child{text-align:left}.sl-compare td:last-child{font-weight:700;color:#8ce6d1}.sl-compare caption{text-align:left;font-weight:700;color:#e5f5fb;margin-bottom:.25rem}
+.sl-lab .sl-primary{background:#12453d;border:1px solid #378377;font-weight:700;color:#e3fbf5}.sl-lab .sl-primary:hover{background:#205b50}
+.sl-lab #slStatus{min-height:1.1em;color:#9ce1d0}.sl-compact{margin-bottom:.3rem}
+@media(max-width:430px){.sl-lab .sl-row{grid-template-columns:minmax(0,7rem) minmax(2.2rem,1fr) 2.6rem}}
+</style>
+
 </head>
 <body>
 <div class="app"><div class="shell">
@@ -270,10 +292,41 @@ details summary{cursor:pointer;font-weight:700;font-size:.84rem}
   </div>
   <aside class="side">
    <section class="card"><h2>Vistas <span class="tag">cámara</span></h2><div class="views" id="views"></div><label class="recorrer" for="destino">Recorrer a pie</label><select id="destino" aria-label="Recorrer a pie"></select></section>
+   <section class="card npcCard" id="npcPanel" aria-labelledby="npcTitle">
+ <h2 id="npcTitle">Trabajadores autónomos <span class="tag" id="npcModo">Turno abierto</span></h2>
+ <p class="npcctx" id="npcContext"></p>
+ <label for="npcSel" class="small">Selecciona un perfil · 20 trabajadores ficticios</label>
+ <select id="npcSel"></select>
+ <div class="npca"><button type="button" id="npcCam">Ver trabajador en 3D</button></div>
+ <p class="small" id="npcInfo" aria-live="polite"></p>
+ <div id="npcFicha"></div>
+ <details id="slLab" class="sl-lab">
+  <summary>Ajustar barras <span class="tag">modo didáctico</span></summary>
+  <p class="small">Mueve las barras para comparar en vivo. El perfil se guarda por trabajador; la meta y la carga extra afectan a toda la faena.</p>
+  <div id="slControls"></div>
+  <p class="small">Meta 100% = demanda equivalente a toda la flota. Las órdenes extra agregan carga simulada, no camiones al taller.</p>
+  <div class="npca">
+   <button type="button" id="slResetProfile">Restablecer perfil</button>
+   <button type="button" id="slResetAll">Restablecer todo</button>
+  </div>
+  <div id="slCompare" class="sl-compare"></div>
+  <div class="npca"><button type="button" id="slApply" class="sl-primary">Aplicar y reiniciar turno abierto</button></div>
+  <p id="slStatus" class="small" role="status"></p>
+  <p class="small">Aplicar inicia una nueva corrida con la misma semilla del último turno abierto. No reescribe registros previos: expórtalos antes si quieres guardarlos. Los casos A y B siguen siendo demostraciones guiadas.</p>
+ </details>
+
+ <p class="small">Índices experimentales de 0 a 100. No son escalas psicológicas ni probabilidades reales.</p>
+ <h3>Prueba guiada S10</h3>
+ <p class="small">Misma falla simulada; el resultado de la inspección se fija solo para comparar los dos recorridos.</p>
+ <div class="npca"><button type="button" id="npcDetecta">Caso A · detecta fuga</button><button type="button" id="npcOmite">Caso B · no detecta</button><button type="button" id="npcPaso" disabled>Ver inspección</button></div>
+ <ul class="npclog" id="npcEventos"></ul>
+ <button type="button" id="npcCsv">Descargar decisiones (CSV)</button>
+</section>
+
    <section class="card" aria-labelledby="pT"><h2 id="pT">Personas <span class="tag">estrés · sueño</span></h2>
     <div class="presets" id="presets"></div>
     <div id="roles"></div>
-    <p class="small">Las barras fijan cómo llega cada equipo al turno. De noche el sueño pesa 25 % más, y después de un amago sube el estrés de mantención y operación.</p>
+    <p class="small">Estas barras siguen fijando la base por equipo. Los ajustes del panel de arriba se suman a esa base cuando se aplican. De noche el sueño pesa 25 % más y tras un amago sube el estrés de mantención y operación.</p>
    </section>
    <section class="card anual" aria-labelledby="aT"><h2 id="aT">En un año, con estos niveles <span class="tag" id="mcTag">calculando</span></h2><div id="anual"></div></section>
    <section class="card"><h2>Capas</h2><div class="layers" id="layers"></div></section>
@@ -315,7 +368,7 @@ details summary{cursor:pointer;font-weight:700;font-size:.84rem}
    <div><b>Amagos, LEEME y Supuestos</b><span>Cada amago con los controles que no vieron la falla, cómo se armó el archivo y qué falta confirmar.</span></div>
   </div>
   <div class="dbtn"><button id="bXls1" class="play">Descargar Excel de esta corrida</button><button id="bXls2">Simular el año fiscal FY27 completo y descargar Excel</button></div>
-  <p class="small">«Esta corrida» llega hasta el turno que estás viendo en la mina. «FY27 completo» simula del 1 de julio de 2026 al 30 de junio de 2027 con las barras de Personas que tengas puestas.</p>
+  <p class="small">«Esta corrida» llega hasta el turno que estás viendo en la mina. «FY27 completo» simula del 1 de julio de 2026 al 30 de junio de 2027 con las barras de Personas y los últimos ajustes NPC aplicados.</p>
  </div>
  <div class="card" style="margin-top:14px"><h2>Por período <span class="tag" id="dTag"></span></h2>
   <div class="dsel"><div class="speed" id="dFuente" role="group" aria-label="Qué datos mostrar"><button data-f="corrida" aria-pressed="true">Esta corrida</button><button data-f="fy" aria-pressed="false">Año fiscal FY27 completo</button></div>
@@ -357,9 +410,72 @@ details summary{cursor:pointer;font-weight:700;font-size:.84rem}
 // Turno a turno, día y noche: taller, pre-uso, operación, amagos, otros hazards y OVCC.
 // Las personas tienen dos niveles (estrés y sueño, de 0 a 100) que cambian cómo hacen su trabajo.
 const P={mant_por_turno:2,p_afex_mant:.02,p_afex_esp:.006,p_fuga:.0028,p_det_afex:.8,p_det_fuga:.8,p_reporta:.9,
- p_ignicion:.10,p_supresion:.97,p_escape:.97,fatiga_noche:1.3,
+ p_ignicion:.10,p_supresion:.97,p_escape:.97,fatiga_noche:1.3,frac_autonomos:0,
  hz_semana:{PC04:.55,MC02:.75,PC02:.04},ovcc_semana:{MC01:7.5,PC01:7.4,PC04:7.5,MC02:2.2},
  no_base:{MC01:.026,PC01:.007,PC04:.032,MC02:.023},preguntas:{MC01:8,PC01:6,PC04:7,MC02:6},contratista:.26};
+/* Perfiles, contexto y decisiones experimentales; no es un estándar operacional ni de salud. */
+const NPC_NAMES=['Control autónomo','Inspección de flota','Operación de chancado','Operación de planta','Operación de rajo','Operación de botadero','Mecánica de terreno','Mantención de supresión','Mantención de taller','Mantención de planta','Supervisión de seguridad','Supervisión de producción','Apoyo logístico','Inspección de correa','Coordinación de despacho','Apoyo de oficina','Operación de perforación','Ronda de taller','Apoyo de chancado','Apoyo de planta'];
+const NPC_ZONES=['Oficinas','Taller','Chancado','Planta','Rajo','Botadero','Taller','Taller','Taller','Planta','Taller','Oficinas','Oficinas','Correa','Oficinas','Oficinas','Perforación','Taller','Chancado','Planta'];
+const npcRole=i=>[6,7,8,9,17].includes(i)?'mant':[10,11,14].includes(i)?'sup':'op';
+const npcBound=(x,a=0,b=100)=>Math.min(b,Math.max(a,x));
+const NPC_CREW=NPC_NAMES.map((nombre,i)=>{
+ const r=rng(771+(i+1)*9149),anios=1+Math.floor(r()*19),cargo=Math.min(anios,1+Math.floor(r()*8));
+ return{id:'AV-'+String(i+1).padStart(3,'0'),i,nombre,zona:NPC_ZONES[i],rol:npcRole(i),anios,cargo,
+  descanso:5+Math.round(r()*8)/2,curso:r()<.67?'Práctica reciente':'Formación regular',sesgo:r()*26-13,
+  fam:Math.min(95,39+cargo*5+r()*13),rigor:r()*16-8,ritmo:.85+r()*.28,fase:r()*.18}
+});
+function npcConfigCopia(c){return{meta:c?.meta??null,cola:c?.cola??0,personas:Object.fromEntries(Object.entries(c?.personas||{}).map(([k,v])=>[k,{...v}]))}}
+let NPC_APLICADO=npcConfigCopia();
+function npcEscenario(h,L,conf){
+ const meta=Math.round(h.flota*(h.demo||conf.meta==null?h.ritmo:conf.meta/100));
+ const pendientes=h.pendientes,cargaExtra=conf.cola;
+ const capacidad=h.capacidad;
+ const brecha=Math.max(0,Math.round((meta-capacidad)/Math.max(1,meta)*100));
+ const estres=(L.op.e+L.mant.e+L.sup.e)/3;
+ const presion=Math.round(npcBound(19+2.7*brecha+4*(pendientes+cargaExtra)+estres*.34));
+ return{meta,capacidad,brecha,pendientes,cargaExtra,presion,afectado:h.afectado,fallas:h.fallas,noche:h.noche,t:h.t,L,conf,hechos:h,reciente:h.reciente};
+}
+function npcContext(S,L,noche,opt){
+ const pendientes=Math.max(0,S.flota.filter(c=>c.retenido).length-Math.min(P.mant_por_turno,S.flota.length));
+ const fallas=S.flota.filter(c=>!c.retenido&&(c.fuga||c.afex)).length,afectado=S.t-S.ultimoAmago<=1,reciente=S.t-S.ultimoAmago<=4;
+ const ritmo=opt.demo?(opt.demo==='omite'?1.13:1.01):.94+.16*S.oper();
+ const capacidad=Math.max(0,S.flota.length-Math.min(P.mant_por_turno,S.flota.length)-pendientes-(afectado?1:0));
+ const h={flota:S.flota.length,noche,t:S.t,ritmo,pendientes,capacidad,fallas,afectado,reciente,demo:!!opt.demo};
+ const n=npcEscenario(h,L,opt.demo?npcConfigCopia():S.npcConf);
+ n.perfiles=NPC_CREW.map(p=>npcEstado(p,L[p.rol],n.presion,noche,S.t,0,pendientes+n.cargaExtra,n.conf));
+ n.reg=[];return n
+}
+function npcEstado(p,L,presion,noche,t,ph,cola,conf){
+ const q=conf?.personas[p.id]||{},descanso=q.descanso??p.descanso,fam=q.fam??p.fam;
+ const fatiga=npcBound(15+(8-descanso)*8+(noche?12:0)+L.s*.48+ph*29+p.sesgo*.25+(q.fat??0));
+ const demanda=npcBound(24+presion*.46+cola*4+(p.rol==='sup'?9:0)+p.sesgo+Math.sin(t*.8+ph*4+p.i)*5+(q.mental??0));
+ const pres=npcBound(presion+p.sesgo*.85+ph*6+(q.pres??0));
+ const atencion=npcBound(96-fatiga*.39-demanda*.26-pres*.09+(fam-65)*.20+(p.curso==='Práctica reciente'?3:0));
+ const estres=npcBound(L.e*.55+pres*.42+p.sesgo*.4);
+ return{fatiga,demanda,pres,atencion,estres,fam,descanso};
+}
+function npcId(c,lista,t){const n=Number(c.id.slice(3))||0;return lista[(n+t)%lista.length]}
+function npcFactoresCrudos(p,e){
+ return{det:npcBound(.60+e.atencion*.0065+p.rigor*.004,.48,1.22),
+  rep:npcBound(1.08-e.pres*.0023+p.rigor*.007,.68,1.19),error:npcBound(.75+e.fatiga*.006+e.pres*.004,.72,1.65)};
+}
+function npcFactor(N,id,ph){
+ const p=NPC_CREW[id],L=N.L[p.rol],e=npcEstado(p,L,N.presion,N.noche,N.t,ph,N.pendientes+N.cargaExtra,N.conf),a=npcFactoresCrudos(p,e);
+ const ref=npcEscenario(N.hechos,N.L,npcConfigCopia());
+ const b=npcFactoresCrudos(p,npcEstado(p,L,ref.presion,N.noche,N.t,ph,ref.pendientes,ref.conf));
+ return{p,e,det:a.det/b.det,rep:a.rep/b.rep,error:a.error/b.error};
+}
+function npcFactorOVCC(N){
+ const ref=npcEscenario(N.hechos,N.L,npcConfigCopia());
+ return (1-N.presion*.0025)/(1-ref.presion*.0025);
+}
+function npcChequeo(N,id,ph,c,tarea,cc,prob,sorteo){
+ const {e}=npcFactor(N,id,ph),p=npcBound(prob,0,.99),detectado=sorteo<p;
+ const d={id,ph,camion:c.id,tarea,cc,p,atencion:e.atencion,pres:e.pres,detectado,registro:'Sin reporte',accion:detectado?'Condición detectada':'La condición no se detectó'};
+ N.reg.push(d);return d
+}
+let NPC_DEMO=null;
+
 const ROLES=['mant','op','sup'];
 const CC=['PC01','PC02','PC04','MC01','MC02'];
 const AFEX_FALLAS=['sin percutor','actuador desconectado','difusor desalineado'];
@@ -400,51 +516,94 @@ function efectos(L){const m=L.mant,o=L.op,s=L.sup,f=x=>x/100;
   detOvcc:Math.max(.05,1-.4*f(s.s))}}                         // la OVCC ve la falla
 
 function limpiar(c,k){c[k]=null;c[k+'_t']=null;c[k+'_pre']=0;c[k+'_tal']=0;c[k+'_ovcc']=0;if(k==='afex')c.origen=null}
-function crearSim(seed,camiones,inicio){const R=rng(seed),flota=[];
- for(let i=1;i<=(camiones||30);i++){const c={id:'TK7'+String(i).padStart(2,'0')};limpiar(c,'afex');limpiar(c,'fuga');flota.push(c)}
- return{R,V:rng(seed*7+3),Q:rng(seed*13+5),inicio:inicio??INICIO,flota,t:0,nev:9000000001,nact:1,ultimoAmago:-99,filas:[],ovccFilas:[],ctx:[],amagosFilas:[],
+function crearSim(seed,camiones,inicio,conf=NPC_APLICADO){const R=rng(seed),RA=rng(seed*29+113),flota=[];
+ for(let i=1;i<=(camiones||30);i++){const c={id:'TK7'+String(i).padStart(2,'0'),autonomo:RA()<npcBound(P.frac_autonomos,0,1)};limpiar(c,'afex');limpiar(c,'fuga');flota.push(c)}
+ return{npcConf:npcConfigCopia(conf),R,V:rng(seed*7+3),Q:rng(seed*13+5),oper:rng(seed*17+47),inicio:inicio??INICIO,flota,t:0,nev:9000000001,nact:1,ultimoAmago:-99,filas:[],ovccFilas:[],ctx:[],amagosFilas:[],
   acc:{turnos:0,hazards:0,nm:0,hzCC:{PC01:0,PC02:0,PC04:0,MC01:0,MC02:0},expo:0,expoFuga:0,amagos:0,supFalla:0,s10:0,eSupFalla:0,eS10:0,ovcc:0}}}
 
-function paso(S,base,opt){opt=opt||{};const R=S.R,t=S.t,noche=t%2===1,fecha=fechaTurno(t,S.inicio),semana=Math.floor(t/14)+1;
+function npcIgnicion(S,T,c,hazard,det,F,L){const R=S.R,t=T.t;
+   const pSup=P.p_supresion,pEsc=Math.min(1,P.p_escape*det*F.escape),ok=!c.afex&&R()<pSup;
+   const res=ok?'Amago apagado por el supresor':c.autonomo?'Incendio en CAEX autónomo, sin persona expuesta en este escenario':(R()<pEsc?'Incendio: el operador escapa':'S10: operador atrapado');
+   const pFalla=c.afex?1:1-pSup;S.acc.eSupFalla+=pFalla;if(!c.autonomo)S.acc.eS10+=pFalla*(1-pEsc);S.acc.amagos++;if(!ok)S.acc.supFalla++;if(res.startsWith('S10'))S.acc.s10++;
+   T.amagos.push({camion:c.id,fuga:c.fuga,supresor:c.afex||'operativo',origen:c.origen||'-',supresor_ok:ok,resultado:res,autonomo:c.autonomo,
+    fuga_desde:c.fuga_t,fuga_pre:c.fuga_pre,fuga_tal:c.fuga_tal,fuga_ovcc:c.fuga_ovcc,
+    afex_desde:c.afex?c.afex_t:null,afex_pre:c.afex?c.afex_pre:0,afex_tal:c.afex?c.afex_tal:0,afex_ovcc:c.afex?c.afex_ovcc:0,
+    ...(!c.autonomo?{p_escape:Math.round(pEsc*100)}:{}),niveles:JSON.parse(JSON.stringify(L))});
+   hazard('PC01','fuga',c.id,res.startsWith('S10')?'Actual':'Near Miss',ok?1:2);
+ limpiar(c,'afex');limpiar(c,'fuga');S.ultimoAmago=t;
+}
+
+function npcHayAjustes(c){return c.meta!=null||c.cola!==0||Object.keys(c.personas).length!==0}
+// Un solo motor para el turno abierto, Monte Carlo y FY27. Los casos guiados tienen guion propio.
+const NPC_PREUSO=[1,6,17], NPC_SUP=[10,11], NPC_MEC_FUGA=6, NPC_MEC_AFEX=7;
+const NPC_FACTOR_NEUTRO={det:1,rep:1,error:1};
+const npcProb=x=>npcBound(x,0,1);
+const npcPTaller=(det,F,f)=>npcProb(.9*det*F.detTaller*f.det);
+const npcPPreuso=(p0,det,F,f)=>npcProb(p0*det*F.detPre*f.det);
+const npcPOvcc=(F,f)=>npcProb(.9*F.detOvcc*f.det);
+function paso(S,base,opt){opt=opt||{};return opt.demo?pasoAjustado(S,base,opt):pasoCalibrado(S,base,opt)}
+function pasoCalibrado(S,base,opt){opt=opt||{};const R=S.R,t=S.t,noche=t%2===1,fecha=fechaTurno(t,S.inicio),semana=Math.floor(t/14)+1;
  const err=noche?P.fatiga_noche:1,det=noche?1/P.fatiga_noche:1;
  const L=niveles(base,noche,t-S.ultimoAmago<=4),F=efectos(L);
- const T={t,fecha,turno:noche?'Noche':'Día',semana,taller:[],preuso:[],nuevos:[],amagos:[],hazards:[],ovcc:[],niveles:L,efectos:F};
+ const hayAjustes=npcHayAjustes(S.npcConf),trazar=opt.registrar||opt.visual;
+ const N=(hayAjustes||trazar)?npcContext(S,L,noche,opt):null;
+ // Estos factores no consumen el RNG de eventos; se calculan una vez por persona y tarea.
+ const memo=hayAjustes?new Map():null;
+ const factor=(id,ph)=>{
+  if(!memo)return NPC_FACTOR_NEUTRO;const k=id+':'+ph;
+  if(!memo.has(k))memo.set(k,npcFactor(N,id,ph));
+  return memo.get(k);
+ };
+ const fmFuga=factor(NPC_MEC_FUGA,.34),fmAfex=factor(NPC_MEC_AFEX,.38);
+ const fOvcc=N?npcFactorOVCC(N):1;
+ const T={npc:N,retenciones:[],t,fecha,turno:noche?'Noche':'Día',semana,taller:[],preuso:[],nuevos:[],amagos:[],hazards:[],ovcc:[],niveles:L,efectos:F};
  const hazard=(cc,tipo,camion,clase,pl)=>{const x=pick(R,TXT[tipo]),contr=R()<P.contratista;clase=clase||'Hazard';
   T.hazards.push({control:cc,camion,titulo:x[0].replace('{c}',camion),clase});S.acc.hzCC[cc]++;if(clase==='Hazard')S.acc.hazards++;else S.acc.nm++;
   if(opt.registrar)S.filas.push({t,ev:S.nev,fecha,turno:T.turno,clase,cc,pl,tipo,ix:TXT[tipo].indexOf(x),titulo:x[0].replace('{c}',camion),es:x[1].replace('{c}',camion),en:x[2].replace('{c}',camion),contr});
   S.nev++};
+ const rastro=(id,ph,c,tarea,cc,p,detectado,registro,accion)=>{
+  if(!trazar)return;const {e}=npcFactor(N,id,ph);
+  N.reg.push({id,ph,camion:c.id,tarea,cc,p,atencion:e.atencion,pres:e.pres,detectado,registro,accion});
+ };
+ const retener=(c,id,ph)=>{if(trazar&&!T.retenciones.some(q=>q.camion===c.id))T.retenciones.push({camion:c.id,id,ph});};
  const nueva=(c,k,v)=>{limpiar(c,k);c[k]=v;c[k+'_t']=t};
  // 1. taller
  const enTaller=[];while(enTaller.length<P.mant_por_turno){const c=pick(R,S.flota);if(!enTaller.includes(c))enTaller.push(c)}
  for(const c of enTaller){const reg={camion:c.id,llega_con:['afex','fuga'].filter(k=>c[k]),fuga_encontrada:false,fuga_reportada:false,afex_reparado:false,afex_descargado:false};
-  if(c.fuga){if(R()<.9*det*F.detTaller){reg.fuga_encontrada=true;reg.fuga_reportada=R()<P.p_reporta*F.reportaMant;if(reg.fuga_reportada)hazard('PC01','fuga',c.id);limpiar(c,'fuga')}else c.fuga_tal++}
-  if(c.afex){if(R()<.9*det*F.detTaller){reg.afex_reparado=true;limpiar(c,'afex')}else c.afex_tal++}
-  if(!c.afex&&R()<P.p_afex_mant*err*F.errMant){nueva(c,'afex','descargado');c.origen='mantención';reg.afex_descargado=true}
+  if(c.fuga){const p=npcPTaller(det,F,fmFuga),ok=R()<p;
+   if(ok){reg.fuga_encontrada=true;reg.fuga_reportada=R()<npcProb(P.p_reporta*F.reportaMant*fmFuga.rep);if(reg.fuga_reportada)hazard('PC01','fuga',c.id);limpiar(c,'fuga')}else c.fuga_tal++;
+   rastro(NPC_MEC_FUGA,.34,c,'Diagnóstico en taller','PC01',p,ok,reg.fuga_reportada?'Hazard PC01':'Sin reporte',ok?'Repara la fuga dentro del turno':'No detecta la fuga')}
+  if(c.afex){const p=npcPTaller(det,F,fmAfex),ok=R()<p;
+   if(ok){reg.afex_reparado=true;limpiar(c,'afex')}else c.afex_tal++;
+   rastro(NPC_MEC_AFEX,.38,c,'Verificación en taller','MC01',p,ok,'Sin reporte',ok?'Repara el supresor':'No detecta la falla del supresor')}
+  if(!c.afex&&R()<npcProb(P.p_afex_mant*err*F.errMant*fmAfex.error)){nueva(c,'afex','descargado');c.origen='mantención';reg.afex_descargado=true}
   T.taller.push(reg)}
  // 2. pre-uso y 3. operación
  for(const c of S.flota){if(enTaller.includes(c))continue;
-  if(c.afex){if(R()<P.p_det_afex*det*F.detPre){const rep=R()<P.p_reporta*F.reporta;if(rep)hazard('MC01','afex',c.id);T.preuso.push({camion:c.id,tipo:'afex',detalle:c.afex,reportado:rep});limpiar(c,'afex')}else c.afex_pre++}
-  if(c.fuga){if(R()<P.p_det_fuga*det*F.detPre){const rep=R()<P.p_reporta*F.reporta;if(rep)hazard('PC01','fuga',c.id);T.preuso.push({camion:c.id,tipo:'fuga',detalle:c.fuga,reportado:rep});limpiar(c,'fuga')}else c.fuga_pre++}
+  const insp=npcId(c,NPC_PREUSO,t),fo=factor(insp,.23);
+  const tipo=c.autonomo?'Inspección externa preoperacional':'Pre-uso de equipo tripulado';
+  for(const [k,cc,p0] of [['afex','MC01',P.p_det_afex],['fuga','PC01',P.p_det_fuga]])if(c[k]){
+   const p=npcPPreuso(p0,det,F,fo),ok=R()<p;let rep=false;
+   if(ok){rep=R()<npcProb(P.p_reporta*F.reporta*fo.rep);if(rep)hazard(cc,k,c.id);
+    T.preuso.push({camion:c.id,tipo:k,detalle:c[k],reportado:rep,persona:NPC_CREW[insp].id});limpiar(c,k);retener(c,insp,.23)
+   }else c[k+'_pre']++;
+   rastro(insp,.23,c,tipo,cc,p,ok,rep?'Hazard '+cc:'Sin reporte',ok?'Retiene el CAEX y corrige la condición dentro del turno':'La condición pasa inadvertida; sigue disponible');
+  }
   if(!c.afex&&R()<P.p_afex_esp*err){nueva(c,'afex',pick(R,AFEX_FALLAS));c.origen='operación';T.nuevos.push({camion:c.id,tipo:'afex',detalle:c.afex})}
   if(!c.fuga&&R()<P.p_fuga*err){nueva(c,'fuga',pick(R,FUGAS));T.nuevos.push({camion:c.id,tipo:'fuga',detalle:c.fuga})}
-  if(c.fuga&&R()<P.p_ignicion*(c.fuga==='turbo'||c.fuga==='escape'?1.5:1)){
-   const pSup=P.p_supresion,pEsc=Math.min(1,P.p_escape*det*F.escape),ok=!c.afex&&R()<pSup;
-   const res=ok?'Amago apagado por el supresor':(R()<pEsc?'Incendio: el operador escapa':'S10: operador atrapado');
-   const pFalla=c.afex?1:1-pSup;S.acc.eSupFalla+=pFalla;S.acc.eS10+=pFalla*(1-pEsc);S.acc.amagos++;if(!ok)S.acc.supFalla++;if(res.startsWith('S10'))S.acc.s10++;
-   T.amagos.push({camion:c.id,fuga:c.fuga,supresor:c.afex||'operativo',origen:c.origen||'-',supresor_ok:ok,resultado:res,
-    fuga_desde:c.fuga_t,fuga_pre:c.fuga_pre,fuga_tal:c.fuga_tal,fuga_ovcc:c.fuga_ovcc,
-    afex_desde:c.afex?c.afex_t:null,afex_pre:c.afex?c.afex_pre:0,afex_tal:c.afex?c.afex_tal:0,afex_ovcc:c.afex?c.afex_ovcc:0,
-    p_escape:Math.round(pEsc*100),niveles:JSON.parse(JSON.stringify(L))});
-   hazard('PC01','fuga',c.id,res.startsWith('S10')?'Actual':'Near Miss',ok?1:2);
-   limpiar(c,'afex');limpiar(c,'fuga');S.ultimoAmago=t}}
+  if(c.fuga&&R()<P.p_ignicion*(c.fuga==='turbo'||c.fuga==='escape'?1.5:1))npcIgnicion(S,T,c,hazard,det,F,L);}
  // 4. otros hazards del riesgo (también dependen de que alguien los reporte)
  for(const cc in P.hz_semana){const rep=cc==='PC04'?F.reportaMant:F.reporta;
   for(let k=poisson(R,P.hz_semana[cc]/14*rep);k>0;k--)hazard(cc,cc,pick(R,S.flota).id)}
  // 5. OVCC de los supervisores (casi siempre de día)
- for(const cc in P.ovcc_semana){for(let k=poisson(R,P.ovcc_semana[cc]/14*(noche?.4:1.6)*F.ovcc);k>0;k--){
-  const cam=pick(R,S.flota),enviado=R()<.85,falla={MC01:'afex',PC01:'fuga'}[cc],tenia=!!(falla&&cam[falla]),nq=P.preguntas[cc];
+ for(const cc in P.ovcc_semana){for(let k=poisson(R,P.ovcc_semana[cc]/14*(noche?.4:1.6)*F.ovcc*fOvcc);k>0;k--){
+  const cam=pick(R,S.flota),id=npcId(cam,NPC_SUP,t),fs=factor(id,.65),enviado=R()<npcProb(.85*fs.rep),falla={MC01:'afex',PC01:'fuga'}[cc],tenia=!!(falla&&cam[falla]),nq=P.preguntas[cc];
   let no=0;const noIdx=[];for(let q=0;q<nq;q++)if(R()<P.no_base[cc]){no++;noIdx.push(q)}
-  let detecto=null;if(tenia&&enviado&&R()<.9*F.detOvcc){detecto=falla;limpiar(cam,falla);no++}else if(tenia)cam[falla+'_ovcc']++;
+  const pOvcc=npcPOvcc(F,fs);let detecto=null;if(tenia&&enviado&&R()<pOvcc){detecto=falla;limpiar(cam,falla);no++}else if(tenia)cam[falla+'_ovcc']++;
+  if(trazar){
+   if(detecto)retener(cam,id,.65);
+   rastro(id,.65,cam,'Verificación de supervisión',cc,tenia&&enviado?pOvcc:null,tenia&&enviado?!!detecto:null,enviado?'OVCC enviada':'OVCC en borrador',detecto?'Detecta la condición y retiene el CAEX':enviado?'Envía verificación':'Deja verificación en borrador');
+  }
   S.acc.ovcc++;T.ovcc.push({control:cc,camion:cam.id,enviado,respuestas:enviado?nq:0,no:enviado?no:0,detecto});
   if(opt.registrar){const Q=S.Q;S.ovccFilas.push({t,act:S.nact++,fecha,turno:T.turno,cc,camion:cam.id,enviado,nq,noIdx,detecto,sup:1+Math.floor(Q()*8),contr:Q()<.6,taller:(cc==='PC04'||cc==='PC01')&&Q()<.6})}}}
  // estado real de la flota al cierre del turno
@@ -458,9 +617,85 @@ function paso(S,base,opt){opt=opt||{};const R=S.R,t=S.t,noche=t%2===1,fecha=fech
  if(opt.visual){const V=S.V,f=x=>x/100;
   T.conducta={mantApurado:V()<.85*f(L.mant.e),mantCansado:V()<.85*f(L.mant.s),opMedias:V()<.85*f(L.op.s),opNoReporta:V()<.7*f(L.op.e),
    supOficina:!T.ovcc.length&&L.sup.e>=40}}
+ if(trazar){const ids=new Set(enTaller.map(c=>c.id));T.retenciones=T.retenciones.filter(r=>!ids.has(r.camion));N.reg.sort((a,b)=>a.ph-b.ph);}
  S.t++;return T}
 
-function correr(base,turnos,seed){const S=crearSim(seed);for(let i=0;i<turnos;i++)paso(S,base);return S.acc}
+
+function pasoAjustado(S,base,opt){const R=S.R,t=S.t,noche=t%2===1,fecha=fechaTurno(t,S.inicio),semana=Math.floor(t/14)+1;
+ const err=noche?P.fatiga_noche:1,det=noche?1/P.fatiga_noche:1;
+ const L=niveles(base,noche,t-S.ultimoAmago<=4),F=efectos(L),N=npcContext(S,L,noche,opt);
+ const T={npc:N,retenciones:[],t,fecha,turno:noche?'Noche':'Día',semana,taller:[],preuso:[],nuevos:[],amagos:[],hazards:[],ovcc:[],niveles:L,efectos:F};
+ const hazard=(cc,tipo,camion,clase,pl)=>{const x=pick(R,TXT[tipo]),contr=R()<P.contratista;clase=clase||'Hazard';
+  T.hazards.push({control:cc,camion,titulo:x[0].replace('{c}',camion),clase});S.acc.hzCC[cc]++;if(clase==='Hazard')S.acc.hazards++;else S.acc.nm++;
+  if(opt.registrar)S.filas.push({t,ev:S.nev,fecha,turno:T.turno,clase,cc,pl,tipo,ix:TXT[tipo].indexOf(x),titulo:x[0].replace('{c}',camion),es:x[1].replace('{c}',camion),en:x[2].replace('{c}',camion),contr});
+  S.nev++};
+ const nueva=(c,k,v)=>{limpiar(c,k);c[k]=v;c[k+'_t']=t};
+ // 1. taller: las retenciones previas tienen prioridad en la cola.
+ const fixture=!!opt.demo&&t<2, demoCam=fixture?S.flota[S.flota.length-1]:null;
+ const enTaller=S.flota.filter(c=>c.retenido).sort((a,b)=>a.retenido.t-b.retenido.t).slice(0,P.mant_por_turno);
+ const cupos=S.flota.filter(c=>!enTaller.includes(c)&&!(fixture&&t===0&&c===demoCam));
+ while(enTaller.length<Math.min(P.mant_por_turno,S.flota.length-(fixture&&t===0?1:0))&&cupos.length)enTaller.push(cupos.splice(Math.floor(R()*cupos.length),1)[0]);
+ for(let j=0;j<enTaller.length;j++){
+  const c=enTaller[j],ret=c.retenido,id=c.fuga?6:7,Fm=npcFactor(N,id,.34);
+  const reg={camion:c.id,persona:NPC_CREW[id].id,llega_con:['afex','fuga'].filter(k=>c[k]),fuga_encontrada:false,fuga_reportada:false,afex_reparado:false,afex_descargado:false};
+  if(c.fuga){const d=npcChequeo(N,6,.34,c,'Diagnóstico en taller','PC01',.9*det*F.detTaller*Fm.det,fixture&&c===demoCam&&ret?0:R());
+   if(d.detectado){reg.fuga_encontrada=true;reg.fuga_reportada=!ret&&R()<P.p_reporta*F.reportaMant*Fm.rep;
+    if(reg.fuga_reportada){hazard('PC01','fuga',c.id);d.registro='Hazard PC01'}
+    limpiar(c,'fuga');d.accion='Repara la fuga simulada'}else c.fuga_tal++}
+  if(c.afex){const d=npcChequeo(N,7,.38,c,'Verificación en taller','MC01',.9*det*F.detTaller*npcFactor(N,7,.38).det,R());
+   if(d.detectado){reg.afex_reparado=true;limpiar(c,'afex');d.accion='Repara el supresor'}else c.afex_tal++}
+  if(!ret&&!fixture&&!c.afex&&R()<P.p_afex_mant*err*F.errMant*Fm.error){nueva(c,'afex','descargado');c.origen='mantención';reg.afex_descargado=true}
+  if(ret&&!c.fuga&&!c.afex){const d=N.reg.filter(x=>x.camion===c.id).at(-1);if(d)d.accion+='; libera el CAEX tras verificar';c.retenido=null}
+  T.taller.push(reg);
+ }
+ // 2. Pre-uso tripulado o inspección externa de autónomos y 3. operación.
+ if(fixture&&t===0&&demoCam)nueva(demoCam,'fuga','turbo');
+ for(const c of S.flota){if(enTaller.includes(c)||c.retenido)continue;
+  const id=npcId(c,[1,6,17],t), Fo=npcFactor(N,id,.23), ph=.23;
+  for(const [k,cc,p0] of [['afex','MC01',P.p_det_afex],['fuga','PC01',P.p_det_fuga]])if(c[k]){
+   const demo=fixture&&t===0&&c===demoCam&&k==='fuga';
+   const d=npcChequeo(N,id,ph,c,c.autonomo?'Inspección externa preoperacional':'Pre-uso de equipo tripulado',cc,p0*det*F.detPre*Fo.det,demo?(opt.demo==='detecta'?0:1):R());
+   if(d.detectado){
+    const rep=demo||R()<P.p_reporta*F.reporta*Fo.rep;
+    if(rep){hazard(cc,k,c.id);d.registro='Hazard '+cc}
+    T.preuso.push({camion:c.id,tipo:k,detalle:c[k],reportado:rep,persona:NPC_CREW[id].id});
+    d.accion='Retiene el CAEX y avisa a despacho';c.retenido={t,ph,id};break;
+   }else{c[k+'_pre']++;d.accion='La condición pasa inadvertida; sigue disponible'}
+  }
+  if(c.retenido)continue;
+  if(!fixture&&!c.afex&&R()<P.p_afex_esp*err){nueva(c,'afex',pick(R,AFEX_FALLAS));c.origen='operación';T.nuevos.push({camion:c.id,tipo:'afex',detalle:c.afex})}
+  if(!fixture&&!c.fuga&&R()<P.p_fuga*err){nueva(c,'fuga',pick(R,FUGAS));T.nuevos.push({camion:c.id,tipo:'fuga',detalle:c.fuga})}
+  if(!fixture&&c.fuga&&R()<P.p_ignicion*(c.fuga==='turbo'||c.fuga==='escape'?1.5:1))npcIgnicion(S,T,c,hazard,det,F,L);
+ }
+ // 4. otros hazards del riesgo (también dependen de que alguien los reporte)
+ if(!fixture)for(const cc in P.hz_semana){const rep=cc==='PC04'?F.reportaMant:F.reporta;
+  for(let k=poisson(R,P.hz_semana[cc]/14*rep);k>0;k--)hazard(cc,cc,pick(R,S.flota).id)}
+ // 5. OVCC de los supervisores (casi siempre de día)
+ if(!fixture)for(const cc in P.ovcc_semana){for(let k=poisson(R,P.ovcc_semana[cc]/14*(noche?.4:1.6)*F.ovcc*npcFactorOVCC(N));k>0;k--){
+  const cam=pick(R,S.flota),id=npcId(cam,[10,11],t),Fs=npcFactor(N,id,.65),enviado=R()<Math.min(1,.85*Fs.rep),falla={MC01:'afex',PC01:'fuga'}[cc],tenia=!!(falla&&cam[falla]),nq=P.preguntas[cc];
+  let no=0;const noIdx=[];for(let q=0;q<nq;q++)if(R()<P.no_base[cc]){no++;noIdx.push(q)}
+  let detecto=null;const d=tenia&&enviado?npcChequeo(N,id,.65,cam,'Verificación de supervisión',cc,.9*F.detOvcc*Fs.det,R()):null;
+  if(d?.detectado){detecto=falla;no++;if(!cam.retenido)cam.retenido={t,ph:.65,id};d.accion='Detecta la condición y retiene el CAEX'}else if(tenia)cam[falla+'_ovcc']++;
+  if(!d)N.reg.push({id,ph:.65,camion:cam.id,tarea:'Verificación de supervisión',cc,registro:enviado?'OVCC enviada':'OVCC en borrador',accion:enviado?'Envía verificación':'Deja verificación en borrador'});
+  else d.registro='OVCC enviada';
+  S.acc.ovcc++;T.ovcc.push({control:cc,camion:cam.id,persona:NPC_CREW[id].id,enviado,respuestas:enviado?nq:0,no:enviado?no:0,detecto});
+  if(opt.registrar){const Q=S.Q;S.ovccFilas.push({t,act:S.nact++,fecha,turno:T.turno,cc,camion:cam.id,enviado,nq,noIdx,detecto,sup:1+Math.floor(Q()*8),contr:Q()<.6,taller:(cc==='PC04'||cc==='PC01')&&Q()<.6})}}}
+ T.retenciones=S.flota.filter(c=>c.retenido&&!enTaller.includes(c)).map(c=>({camion:c.id,ph:c.retenido.t<t?0:c.retenido.ph,id:c.retenido.id}));
+ N.reg.sort((a,b)=>a.ph-b.ph);
+ // estado de la flota al cierre del turno
+ T.flota={afex:S.flota.filter(c=>c.afex).map(c=>[c.id,c.afex]),fuga:S.flota.filter(c=>c.fuga).map(c=>[c.id,c.fuga])};
+ const ids=new Set([...enTaller.map(c=>c.id),...T.retenciones.map(c=>c.camion)]);T.expo=T.flota.afex.filter(a=>!ids.has(a[0])).length;
+ S.acc.expo+=T.expo;S.acc.expoFuga+=T.flota.fuga.length;S.acc.turnos++;
+ if(opt.registrar){S.ctx.push({t,fecha,turno:T.turno,semana,L,expo:T.expo,afex:T.flota.afex.length,fuga:T.flota.fuga.length,amagos:T.amagos.length,
+  hz:T.hazards.filter(h=>h.clase==='Hazard').length,nm:T.hazards.filter(h=>h.clase!=='Hazard').length,ovcc:T.ovcc.length,ovccEnv:T.ovcc.filter(o=>o.enviado).length});
+  for(const a of T.amagos)S.amagosFilas.push({t,fecha,turno:T.turno,...a})}
+ // conducta visible de las personas del taller en este turno (solo para la escena)
+ if(opt.visual){const V=S.V,f=x=>x/100;
+  T.conducta={mantApurado:V()<.85*f(L.mant.e),mantCansado:V()<.85*f(L.mant.s),opMedias:V()<.85*f(L.op.s),opNoReporta:V()<.7*f(L.op.e),
+   supOficina:!T.ovcc.length&&L.sup.e>=40}}
+ S.t++;return T}
+
+function correr(base,turnos,seed,conf=NPC_APLICADO){const S=crearSim(seed,undefined,undefined,conf);for(let i=0;i<turnos;i++)paso(S,base);return S.acc}
 if(typeof module!=='undefined')module.exports={P,crearSim,paso,correr,niveles,efectos};
 
 // ================= interfaz y simulación en vivo =================
@@ -486,8 +721,8 @@ const CNOM={PC01:'Mantención de sistemas críticos',PC02:'Monitoreo y alarmas',
 let seedRun=1,SIM,TS=[],cur=.3,lastIdx=-1,playing=false,speed=4,stopFire=true,shown=new Set();
 let onTurnHook=()=>{},resetHook=()=>{};
 
-function generar(){const T=paso(SIM,BASE,{visual:true,registrar:true});T.acum=JSON.parse(JSON.stringify(SIM.acc));T.base=JSON.parse(JSON.stringify(BASE));TS.push(T)}
-function nuevaCorrida(seed){seedRun=seed;SIM=crearSim(seed);TS=[];generar();cur=.3;lastIdx=-1;shown.clear();hideCard();setPlay(false);resetHook();panels(0);buildStrip()}
+function generar(){const T=paso(SIM,BASE,{visual:true,registrar:true,demo:NPC_DEMO});T.acum=JSON.parse(JSON.stringify(SIM.acc));T.base=JSON.parse(JSON.stringify(BASE));TS.push(T)}
+function nuevaCorrida(seed){if(!NPC_DEMO)slSeed=seed;seedRun=seed;SIM=crearSim(seed);TS=[];generar();cur=.3;lastIdx=-1;shown.clear();hideCard();setPlay(false);resetHook();panels(0);buildStrip()}
 
 // ---------- indicadores de arriba ----------
 function kpis(i){const T=TS[i],A=T.acum,nA=T.flota.afex.length,nF=T.flota.fuga.length;
@@ -510,6 +745,7 @@ function logLines(T){const L=[],add=(t,c)=>L.push({t,c:c||''}),n=T.niveles,C=T.c
  if(C.mantCansado)add('La mantención está cansada: revisa más lento y ve menos.','ppl');
  if(C.opMedias)add('Operadores con sueño: varios pre-usos quedan a medias.','ppl');
  if(C.supOficina)add('Con la presión por producción, la supervisión no sale a terreno este turno.','ppl');
+ if(T.retenciones.length)add(`Fuera de servicio por inspección: ${T.retenciones.map(r=>r.camion).join(', ')}.`,'warn');
  add(`Entran a mantención el ${T.taller.map(r=>r.camion).join(' y el ')}.`);
  for(const r of T.taller){
   if(r.fuga_encontrada)add(`El mantenedor encuentra una fuga en el ${r.camion}`+(r.fuga_reportada?' y la reporta (hazard PC01).':' y la repara, pero no la reporta.'),'ok');
@@ -521,16 +757,16 @@ function logLines(T){const L=[],add=(t,c)=>L.push({t,c:c||''}),n=T.niveles,C=T.c
  for(const x of T.nuevos)add(x.tipo==='afex'?`Sin que nadie lo vea, el supresor del ${x.camion} queda con falla (${x.detalle}).`:`Sin que nadie lo vea, aparece una fuga en ${art(x.detalle)} del ${x.camion}.`,'hid');
  const ov=T.ovcc.filter(o=>o.enviado);if(T.ovcc.length)add(`Supervisión: ${plural(T.ovcc.length,'OVCC','OVCC')} (${ov.length} enviadas)`+(T.ovcc.some(o=>o.detecto)?'; una encuentra una falla y se corrige.':'.'),T.ovcc.some(o=>o.detecto)?'ok':'');
  for(const h of T.hazards)if(['PC04','MC02','PC02'].includes(h.control))add(`Hazard reportado (${h.control}): ${h.titulo}.`);
- for(const a of T.amagos)add(`${a.supresor_ok?'Amago':'Incendio'} en el ${a.camion}: `+(a.supresor_ok?'el supresor lo apaga.':a.resultado.startsWith('S10')?'el supresor no funciona y el operador queda atrapado (S10).':'el supresor no funciona y el operador escapa.'),a.supresor_ok?'warn':'bad');
+ for(const a of T.amagos)add(`${a.supresor_ok?'Amago':'Incendio'} en el ${a.camion}: `+(a.supresor_ok?'el supresor lo apaga.':a.resultado.startsWith('S10')?'el supresor no funciona y el operador queda atrapado (S10).':a.autonomo?'el supresor no funciona; CAEX autónomo detenido, sin persona expuesta.':'el supresor no funciona y el operador escapa.'),a.supresor_ok?'warn':'bad');
  return L}
 
 const tlabel=i=>i==null||!TS[i]?'antes del inicio':`${fdate(TS[i].fecha).slice(0,5)}, turno ${TS[i].turno.toLowerCase()}`;
 function miss(p,t,o,g){const x=[p&&plural(p,'pre-uso','pre-usos'),t&&plural(t,'mantención','mantenciones'),o&&plural(o,'OVCC','OVCC')].filter(Boolean);return x.length?x.join(', ').replace(/, ([^,]*)$/,' y $1')+` pasaron sin ${g}`:'ninguna revisión alcanzó a pasar por el camión'}
 function cardHTML(i,a){const T=TS[i],F=efectos(a.niveles),n=a.niveles;
- const res=a.supresor_ok?'El supresor lo apagó.':a.resultado.startsWith('S10')?'El supresor no funcionó y el operador quedó atrapado en la cabina: el escenario S10 completo.':'El supresor no funcionó. El operador logró escapar.';
+ const res=a.supresor_ok?'El supresor lo apagó.':a.autonomo?'El supresor no funcionó. El CAEX autónomo queda detenido; no se simula exposición de personas en este caso.':a.resultado.startsWith('S10')?'El supresor no funcionó y el operador quedó atrapado en la cabina: el escenario S10 completo.':'El supresor no funcionó. El operador logró escapar.';
  const l1=a.fuga_desde===i*1||a.fuga_desde==null||a.fuga_desde>=i?`<b>PC01 Mantención:</b> la fuga en ${art(a.fuga)} apareció en este mismo turno; ninguna revisión alcanzó a verla.`:`<b>PC01 Mantención:</b> fuga en ${art(a.fuga)} desde el ${tlabel(a.fuga_desde)}; ${miss(a.fuga_pre,a.fuga_tal,a.fuga_ovcc,'verla')}.`;
  const l2=a.supresor==='operativo'?(a.supresor_ok?'<b>MC01 Supresor:</b> estaba operativo y funcionó.':'<b>MC01 Supresor:</b> estaba cargado, pero no se activó (en el modelo pasa 3 de cada 100 veces).'):`<b>MC01 Supresor:</b> ${esc(a.supresor)} desde el ${tlabel(a.afex_desde)}; ${a.origen==='mantención'?'lo dejó así una mantención':'se dañó en operación'} y ${miss(a.afex_pre,a.afex_tal,a.afex_ovcc,'verlo')}.`;
- const l3=a.supresor_ok?'':`<li><b>MC02 Escape:</b> ${a.resultado.startsWith('S10')?'el operador no logró salir.':'el operador bajó por la escalera y se alejó.'} Con su sueño en ${n.op.s}, escapa ${a.p_escape} de cada 100 veces.</li>`;
+ const l3=a.autonomo?'<li><b>MC02:</b> sin evacuación de cabina; el CAEX es autónomo y en este caso no hay personas expuestas.</li>':a.supresor_ok?'':`<li><b>MC02 Escape:</b> ${a.resultado.startsWith('S10')?'el operador no logró salir.':'el operador bajó por la escalera y se alejó.'} Con su sueño en ${n.op.s}, escapa ${a.p_escape} de cada 100 veces.</li>`;
  const l4=`<b>Las personas en ese turno:</b> el pre-uso veía ${Math.round(80*F.detPre)} de cada 100 fallas (normal 80) y la mantención ${Math.round(90*F.detTaller)} de cada 100 (normal 90); la supervisión hacía ${Math.round(100*F.ovcc)} de cada 100 OVCC.`;
  return `<h3>${a.supresor_ok?'Amago':'Incendio'} en el ${a.camion}</h3><p class="small">${dow(T.fecha)} ${fdate(T.fecha)}, turno ${T.turno.toLowerCase()}, semana ${T.semana}</p><p class="res">${res}</p><ol><li>${l1}</li><li>${l2}</li>${l3}<li>${l4}</li></ol><button id="bGo">Seguir</button>`}
 
@@ -583,8 +819,8 @@ function nowLevels(T){for(const r of ROLES)$(`now-${r}`).textContent=`este turno
 const NMC=150,TURNOS_AÑO=728;
 function resumenMC(arr){const m=k=>arr.reduce((s,a)=>s+a[k],0)/arr.length,hz=c=>arr.reduce((s,a)=>s+a.hzCC[c],0)/arr.length;
  return{rep:m('hazards')+m('nm'),hazards:m('hazards'),nm:m('nm'),expo:m('expo'),amagos:m('amagos'),supFalla:m('eSupFalla'),s10:m('eS10'),ovcc:m('ovcc'),hz:Object.fromEntries(CC.map(c=>[c,hz(c)]))}}
-function correrMC(base,n,token,cb,prog){const arr=[];let i=0;const b=JSON.parse(JSON.stringify(base));
- const step=()=>{if(token&&token.cancel)return;const t0=performance.now();while(i<n&&performance.now()-t0<14){arr.push(correr(b,TURNOS_AÑO,9000+i));i++}
+function correrMC(base,n,token,cb,prog){const arr=[];let i=0;const b=JSON.parse(JSON.stringify(base)),cfg=npcConfigCopia(base===CERO?undefined:NPC_APLICADO);
+ const step=()=>{if(token&&token.cancel)return;const t0=performance.now();while(i<n&&performance.now()-t0<14){arr.push(correr(b,TURNOS_AÑO,9000+i,cfg));i++}
   if(prog)prog(i/n);if(i<n)setTimeout(step,0);else cb(resumenMC(arr))};setTimeout(step,0)}
 let MC0=null,MC1=null,mcTok=null,mcTimer=null,CASES=null;
 function programarMC(){clearTimeout(mcTimer);if(mcTok)mcTok.cancel=true;$('mcTag').textContent='calculando';$('mcTag2').textContent='calculando';
@@ -600,7 +836,7 @@ function filasMC(a,b){return[
  ['Incendios con el supresor sin funcionar',b.supFalla,a.supFalla,true,v=>num(v,2)],
  ['Operador atrapado (S10)',b.s10,a.s10,true,unoCada],
  ['OVCC hechas',b.ovcc,a.ovcc,false,v=>Math.round(v)]]}
-function hallazgo(a,b){if(ROLES.every(r=>!BASE[r].e&&!BASE[r].s))return'Barras en cero: el turno normal, calibrado con los datos de sep–nov 2026. Sube el estrés o el sueño para ver qué cambia.';
+function hallazgo(a,b){if(!npcHayAjustes(NPC_APLICADO)&&ROLES.every(r=>!BASE[r].e&&!BASE[r].s))return'Barras en cero: el turno normal, calibrado con los datos de sep–nov 2026. Sube el estrés o el sueño para ver qué cambia.';
  const dh=a.rep/b.rep-1,de=a.expo/b.expo,ds=a.s10/b.s10;
  const hz=Math.abs(dh)<.05?'Los hazards reportados casi no cambian':dh<0?`Los hazards reportados bajan ${Math.round(-dh*100)} %`:`Los hazards reportados suben ${Math.round(dh*100)} %`;
  if(de>=1.2&&dh<.1)return `${hz}, pero los camiones operan ${num(de,1)} veces más turnos con el supresor con falla y el S10 se vuelve ${num(ds,1)} veces más probable. Los datos no muestran el riesgo que está subiendo.`;
@@ -644,7 +880,7 @@ function jump(i){cur=Math.max(0,Math.min(TS.length-1,i))+.02;lastIdx=-1;hideCard
 $('bPlay').addEventListener('click',()=>{if(!$('evc').hidden)hideCard();setPlay(!playing)});
 $('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.s;for(const x of $('speed').children)x.setAttribute('aria-pressed',x===b);notaVelocidad()});
 $('bStop').addEventListener('click',e=>{stopFire=!stopFire;e.currentTarget.setAttribute('aria-pressed',stopFire)});
-$('bNew').addEventListener('click',()=>nuevaCorrida(seedRun+1));
+$('bNew').addEventListener('click',()=>{NPC_DEMO=null;nuevaCorrida(seedRun+1)});
 $('bNext').addEventListener('click',()=>{const i=Math.floor(cur);let k=TS.findIndex((t,j)=>j>i&&t.amagos.length);
  if(k<0){let g=0;while(TS.length<MAXT&&g<400){generar();g++;if(TS[TS.length-1].amagos.length){k=TS.length-1;break}}}
  if(k>=0){jump(k);setPlay(true);buildStrip()}});
@@ -657,7 +893,7 @@ $('sup').innerHTML=`<thead><tr><th>Tarea</th><th>Normal</th><th>Estrés 100</th>
  ['Mantención ve la falla que trae el camión','90 de 100','76','68'],
  ['Pre-uso ve la falla','80 de 100','68','44'],
  ['Se reporta lo que se ve','90 de 100','50','90'],
- ['El operador escapa si hay fuego','97 de 100','97','68'],
+ ['El operador escapa si hay fuego (solo CAEX tripulados)','97 de 100','97','68'],
  ['OVCC que se hacen','100 %','40 %','100 %'],
  ['La OVCC ve la falla','90 de 100','90','54']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody>`;
 
@@ -789,6 +1025,13 @@ async function excelDatos(S,hastaT,o){const D=datosDe(S,hastaT),{serial,colL,S:s
  const T=(v,s)=>({v,s}),fd=d=>d.split('-').reverse().join('-'),rng=(h,c,n)=>`'${h}'!$${c}$2:$${c}$${Math.max(2,n+1)}`;
  const H=[];
  // LEEME
+ const confExport=S.npcConf||npcConfigCopia();
+ const met=confExport.meta==null?'automática':confExport.meta+'%';
+ const perfiles=Object.entries(confExport.personas).map(([id,x])=>{
+  const n={descanso:'descanso (h)',fam:'familiaridad',fat:'ajuste de fatiga',mental:'ajuste de carga mental',pres:'ajuste de presión'};
+  return `${id}: ${Object.entries(x).map(([k,v])=>n[k]+' '+v).join(', ')}`
+ });
+ const ajustesExport=`Meta: ${met} · Órdenes extra de taller: ${confExport.cola} · ${perfiles.length?'Perfiles: '+perfiles.join(' | '):'Sin perfiles modificados'}`;
  const barras=ROLES.map(r=>`${ROLN[r].t}: estrés ${o.base[r].e}, sueño ${o.base[r].s}`).join(' · ');
  const leeme=[[T('Datos simulados del laboratorio virtual · RM Incendio en Equipos Mina · escenario S10',st.title)],[T('No son eventos reales. Faena simulada sobre relieve satelital abierto (Copernicus GLO-30).',st.sub)],[],
   [T('Hoja',st.head),T('Qué tiene',st.head)],
@@ -798,7 +1041,7 @@ async function excelDatos(S,hastaT,o){const D=datosDe(S,hastaT),{serial,colL,S:s
   ['Personas por turno','Cómo llegó cada equipo a cada turno (estrés y sueño de 0 a 100) y lo que pasó: fallas ocultas en la flota, amagos, hazards y OVCC. Es el contexto que no aparece en el export real.'],
   ['Amagos','Cada amago o incendio, con cuántos controles no vieron la fuga y la falla del supresor antes del evento.'],
   ['Supuestos','Cómo se llenan las columnas de severidad y qué falta confirmar.'],[],
-  o.per?['Período elegido',`${o.per.tramo}: ${o.per.et}, del ${fd(o.per.desde)} al ${fd(o.per.hasta)}. Este archivo trae solo los datos de ese período (${fd(d0)} a ${fd(d1)}, ${D.ctx.length} turnos de 12 horas).`]:['Período simulado',`${fd(d0)} a ${fd(d1)} (${D.ctx.length} turnos de 12 horas)`],['Cómo llegaron las personas',barras],['Corrida',`semilla ${o.seed} · 30 camiones · ${o.titulo}`],
+  o.per?['Período elegido',`${o.per.tramo}: ${o.per.et}, del ${fd(o.per.desde)} al ${fd(o.per.hasta)}. Este archivo trae solo los datos de ese período (${fd(d0)} a ${fd(d1)}, ${D.ctx.length} turnos de 12 horas).`]:['Período simulado',`${fd(d0)} a ${fd(d1)} (${D.ctx.length} turnos de 12 horas)`],['Cómo llegaron las personas',barras],['Ajustes NPC aplicados',ajustesExport],['Corrida',`semilla ${o.seed} · 30 camiones · ${o.titulo}`],
   ['Año fiscal y año normal','El año fiscal va del 1 de julio al 30 de junio (FY27 = julio 2026 a junio 2027). El año normal va de enero a diciembre.'],['Generado',new Date().toLocaleString('es-CL')]];
  H.push({name:'LEEME',rows:leeme,cols:[24,120],ht:leeme.map((r,i)=>i>=4&&r.length===2&&typeof r[1]==='string'&&r[1].length>90?40:null),merge:['A1:B1','A2:B2']});
  // Export
@@ -852,12 +1095,18 @@ async function excelDatos(S,hastaT,o){const D=datosDe(S,hastaT),{serial,colL,S:s
  return XL.libro(H)}
 
 // simula un año fiscal completo (1-jul a 30-jun) con las barras indicadas
-function simularFY(fy,base,seed){const S=crearSim(seed,30,Date.UTC(fy-1,6,1)),n=Math.round((Date.UTC(fy,6,1)-Date.UTC(fy-1,6,1))/864e5)*2;
+function simularFY(fy,base,seed,conf=NPC_APLICADO){const S=crearSim(seed,30,Date.UTC(fy-1,6,1),conf),n=Math.round((Date.UTC(fy,6,1)-Date.UTC(fy-1,6,1))/864e5)*2;
  for(let i=0;i<n;i++)paso(S,base,{registrar:true});return S}
 
 // ---------- pestaña Datos: tablas por período y descargas en Excel ----------
 const DT={fuente:'corrida',tramo:'Mes',per:null,lista:[]};const kPer=p=>p.tramo+'|'+p.desde;let FYS=null,fyKey='';
-function datosFY(){const k=JSON.stringify(BASE)+'|'+seedRun;if(!FYS||fyKey!==k){FYS=simularFY(2027,JSON.parse(JSON.stringify(BASE)),seedRun);fyKey=k}return FYS}
+function datosFY(){
+ // Solo cuenta la configuración aplicada: mover un control en vista previa no cambia el FY.
+ const fy=2027,seed=seedRun,base=JSON.parse(JSON.stringify(BASE)),conf=npcConfigCopia(NPC_APLICADO);
+ const k=JSON.stringify([fy,seed,base,conf,P.frac_autonomos]);
+ if(!FYS||fyKey!==k){FYS=simularFY(fy,base,seed,conf);fyKey=k}
+ return FYS
+}
 function fuente(){if(DT.fuente==='fy'){const S=datosFY();return{S,hasta:S.t-1,titulo:'año fiscal FY27 completo (1-jul-2026 a 30-jun-2027)',archivo:'FY27'}}
  const T=TS[Math.floor(cur)];return{S:SIM,hasta:T.t,titulo:`esta corrida, hasta el turno ${T.turno.toLowerCase()} del ${fdate(T.fecha)}`,archivo:`corrida${seedRun}_hasta_${fdate(T.fecha)}`}}
 const n1=v=>v==null?'–':num(v,1),pc=v=>v==null?'–':num(v*100,1)+' %';
@@ -2354,7 +2603,7 @@ $('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 $('tcard').addEventListener('click',e=>{if(e.target.id==='tClose'){followId=null;$('tcard').hidden=true;if(vista==='seg')irVista('gen');mark()}});
 function tarjeta(){if(!followId){$('tcard').hidden=true;return}const i=Math.floor(cur),T=TS[i],t=tByID(followId),A=new Map(T.flota.afex),F=new Map(T.flota.fuga);
  const enT=T.taller.find(r=>r.camion===followId),am=T.amagos.find(a=>a.camion===followId),vivo=i===TS.length-1?SIM.flota.find(c=>c.id===followId):null;
- const donde=enT?'En el taller este turno':am?(am.supresor_ok?'Detenido: amago':'Detenido: incendio'):t.cargado?(t.k===0?'Cargado con mineral, rumbo al chancado':'Con lastre, rumbo al botadero'):(t.k===0?'Vacío, rumbo a la pala del fondo del rajo':'Vacío, rumbo a la pala de lastre');
+ const ret=T.retenciones.find(r=>r.camion===followId&&cur-i>=r.ph);const donde=ret?'Fuera de servicio · aviso a despacho':enT?'En el taller este turno':am?(am.supresor_ok?'Detenido: amago':'Detenido: incendio'):t.cargado?(t.k===0?'Cargado con mineral, rumbo al chancado':'Con lastre, rumbo al botadero'):(t.k===0?'Vacío, rumbo a la pala del fondo del rajo':'Vacío, rumbo a la pala de lastre');
  const sup=A.has(followId)?`<p class="bad">Supresor: ${esc(A.get(followId))}${vivo&&vivo.afex?` desde el ${tlabel(vivo.afex_t)}; ${miss(vivo.afex_pre,vivo.afex_tal,vivo.afex_ovcc,'verlo')}`:''}.</p>`:'<p class="ok">Supresor: operativo.</p>';
  const fg=F.has(followId)?`<p class="bad">Fuga en ${esc(art(F.get(followId)))}${vivo&&vivo.fuga?` desde el ${tlabel(vivo.fuga_t)}; ${miss(vivo.fuga_pre,vivo.fuga_tal,vivo.fuga_ovcc,'verla')}`:''}.</p>`:'<p class="ok">Sin fugas.</p>';
  const cota=Math.round(TER.H0+t.p[1]);
@@ -2649,8 +2898,8 @@ function pmCambiarVista(){if(!PM.on)return;liberarMouse();if(PM.pie){PM.vista=PM
 function pmAvisos(T){const pos=PM.pie?PM.p:[PM.V.p[0],PM.V.y,PM.V.p[2]];let cerca=null,dmin=1e9;
  const taller=new Set(T.taller.map(r=>r.camion));for(const t of TRK){if(taller.has(t.id))continue;const d=Math.hypot(t.p[0]-pos[0],t.p[2]-pos[2]);if(d<dmin&&Math.abs(t.p[1]-pos[1])<15){dmin=d;cerca=t}}
  PM.caexCerca=cerca&&dmin<120?[cerca,dmin]:null;
- if(PM.pie){if(dmin<45)pmAviso(`¡Peligro! CAEX ${cerca.id} a ${Math.round(dmin)} m. A pie no se entra a las rutas de los camiones: el operador no te ve desde la cabina.`);
-  else{const r=pmRuta(pos[0],pos[1],pos[2]);if(r.d<14)pmAviso('Estás a pie en una ruta de CAEX autónomos. Sal de la ruta: se camina solo por zonas peatonales.','warn')}
+ if(PM.pie){if(dmin<45)pmAviso(`¡Peligro! CAEX ${cerca.id} a ${Math.round(dmin)} m. A pie no se entra a las rutas de los camiones.`);
+  else{const r=pmRuta(pos[0],pos[1],pos[2]);if(r.d<14)pmAviso('Estás a pie en una ruta de CAEX. Sal de la ruta: se camina solo por zonas peatonales.','warn')}
   for(const P of PALAS)if(Math.hypot(P.p[0]-pos[0],P.p[2]-pos[2])<45)pmAviso('Radio de giro de la pala: zona prohibida para peatones.');
   for(const P of PERFOS)if(Math.hypot(P.p[0]-pos[0],P.p[2]-pos[2])<14)pmAviso('Perforadora trabajando: mantén distancia y avisa por radio antes de acercarte.','warn')}
  else if(dmin<50&&Math.abs(PM.V.v)>.5)pmAviso(`Mantén al menos 50 m con los CAEX: el ${cerca.id} está a ${Math.round(dmin)} m.`,'warn')}
@@ -2736,7 +2985,7 @@ function pmHud(){const V=PM.V,el=$('pmInfo');if(!el)return;let h='';
  if(PM.pie&&PM.lugar&&Math.hypot(PM.p[0]-PM.lugar.p[0],PM.p[2]-PM.lugar.p[2])<80)h+=' · '+esc(PM.lugar.nom);
  if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}
  const av=$('pmAviso'),a=PM.avisoT>0&&PM.aviso?PM.aviso:null,det=[...PM.detenidos].filter(([id,t])=>performance.now()-t<1500).map(([id])=>id);
- const ta=a?`<span class="${a[1]}">${esc(a[0])}</span>`:det.length?`<span class="ok">${det.length>1?'Los CAEX '+det.join(', ')+' se detuvieron':'El CAEX '+det[0]+' se detuvo'}: su sistema autónomo detectó ${PM.pie?'una persona':'tu camioneta'} en la ruta.</span>`:'';
+ const ta=a?`<span class="${a[1]}">${esc(a[0])}</span>`:det.length?`<span class="ok">${det.length>1?'Los CAEX '+det.join(', ')+' se detuvieron':'El CAEX '+det[0]+' se detuvo'}: la simulación detectó ${PM.pie?'una persona':'tu camioneta'} en la ruta.</span>`:'';
  if(av.dataset.h!==ta){av.innerHTML=ta;av.dataset.h=ta;av.hidden=!ta}
  const ms=$('pmMsg'),tm=PM.msgT>0&&PM.msg?PM.msg:PM.pie&&PM.cercaPuerta&&!PM.anim?(TACTIL?'Toca «Subir» para entrar a la camioneta C-07.':'Presiona E para subir a la camioneta C-07.'):'';
  if(ms.dataset.h!==tm){ms.textContent=tm;ms.dataset.h=tm;ms.hidden=!tm}
@@ -2759,6 +3008,111 @@ addEventListener('keyup',e=>PM.teclas.delete(e.key.toLowerCase()));addEventListe
   PM.joy.x=Math.abs(x)<.12?0:x;PM.joy.y=Math.abs(y)<.12?0:y;K.style.transform=`translate(${x*R*.6}px,${y*R*.6}px)`};
  J.addEventListener('pointermove',e=>{e.preventDefault();mover(e)});J.addEventListener('pointerup',soltar);J.addEventListener('pointercancel',soltar)}
 
+/* Patrullas locales. Los trayectos se prueban contra suelo, cajas y rutas del CAEX. */
+const npcW=new Map();
+const npcSitios=['oficina','taller','chancador','molienda',null,null,'taller','taller','taller','bombeo','taller','oficina','c07','correa','modulo','modulo',null,'taller','alimentador','control'];
+const npcCol=['#ef992c','#7ed3b5','#f29343','#f6a945','#ef8330','#edb045','#a8d857','#d9d851','#e2cd66','#b4d962','#5cacfa','#62b5e7','#f8a953','#65c6ea','#609ee7','#87b6da','#f6a945','#bad755','#e9a455','#91d1ae'];
+/* Rutas como segmentos completos: se valida su distancia en planta, no solo nodos. */
+const NPC_SEPARACION=1.205;
+function npcDistPunto(p,a,b){
+ const x=b[0]-a[0],z=b[2]-a[2],l=x*x+z*z;
+ const u=l?npcBound(((p[0]-a[0])*x+(p[2]-a[2])*z)/l,0,1):0;
+ return Math.hypot(p[0]-a[0]-u*x,p[2]-a[2]-u*z);
+}
+function npcDistRutas(a,b,c,d){
+ const x=b[0]-a[0],z=b[2]-a[2],u=d[0]-c[0],v=d[2]-c[2],det=x*v-z*u;
+ if(Math.abs(det)>1e-9){
+  const dx=c[0]-a[0],dz=c[2]-a[2],p=(dx*v-dz*u)/det,q=(dx*z-dz*x)/det;
+  if(p>=0&&p<=1&&q>=0&&q<=1)return 0;
+ }
+ return Math.min(npcDistPunto(a,c,d),npcDistPunto(b,c,d),npcDistPunto(c,a,b),npcDistPunto(d,a,b));
+}
+function npcActoresBarridos(){
+ const seg=[];
+ for(const a of actors)for(const med of [false,true])for(const control of [null,'PC01','PC02','PC04','MC01','MC02']){
+  const T={conducta:{opMedias:med},ovcc:control?[{control}]:[]};
+  const k=a.keys(T).map(q=>OFFS(q[1],q[3]||0,q[2]));
+  for(let j=1;j<k.length;j++)seg.push([k[j-1],k[j]]);
+ }
+ const w=OFFS(WELD[0],0,WELD[1]);seg.push([w,w]);
+ return seg
+}
+let npcRutasOcupadas=[];
+function npcRutaSegura(p){
+ const a=p.i,k=npcSitios[a],site=k?sitiosVisita[k]:null;
+ let centro=site?.p;
+ if(!centro){const far=a===4?PALAS[0].p:a===5?BOT.q:SI.F||OF;
+  for(let j=0;j<100;j++){const ang=(j%20)*Math.PI/10,rad=58+Math.floor(j/20)*16,x=far[0]+Math.cos(ang)*rad,z=far[2]+Math.sin(ang)*rad,y=alt(x,z);if(y==null||pmRuta(x,y,z).d<22||pmChoca(x,z,y,.35,1.76,.36,true))continue;centro=[x,y,z];break}}
+ if(!centro)return null;
+ const baseY=pmPiso(centro[0],centro[2],centro[1]+.18,.22,false);
+ if(baseY==null||Math.abs(baseY-centro[1])>1.4)return null;
+ const corto=['correa','chancador','flotacion'].includes(k);
+ const ok=(x,z,y)=>{const g=pmPiso(x,z,y+.08,.27,false);if(g==null||Math.abs(g-y)>.36||pmChoca(x,z,g,.36,1.82,.30,false)||pmRuta(x,g,z).d<13)return null;return[x,g,z]};
+ const libre=(a,b)=>npcRutasOcupadas.every(([u,v])=>npcDistRutas(a,b,u,v)>=NPC_SEPARACION);
+ const trayecto=(l,q)=>{
+  if(!libre(l,q))return false;
+  const n=Math.max(1,Math.ceil(Math.hypot(l[0]-q[0],l[2]-q[2])/.22));
+  for(let h=1;h<n;h++){const u=h/n;if(!ok(l[0]+(q[0]-l[0])*u,l[2]+(q[2]-l[2])*u,l[1]+(q[1]-l[1])*u))return false}
+  return true;
+ };
+ let solo=null;
+ for(let j=0;j<145;j++){
+  const ang=(j*2.39996+(a+.3)*1.72),rad=j===0?0:corto?.3+(j%16)*.34:.35+(j%30)*.49;
+  const l=ok(centro[0]+Math.cos(ang)*rad,centro[2]+Math.sin(ang)*rad,baseY);
+  if(!l||!libre(l,l))continue;
+  solo ||= l;const pts=[l];
+  for(let h=0;h<31;h++){
+   const angle=(h*2.39996+(a+.3)*.83),range=corto?1.35+(h%9)*.23:2.1+(h%10)*.60;
+   const q=ok(l[0]+Math.cos(angle)*range,l[2]+Math.sin(angle)*range,l[1]);
+   if(q&&Math.abs(q[1]-l[1])<.55&&pts.every(e=>Math.hypot(e[0]-q[0],e[2]-q[2])>1.25)&&trayecto(l,q))pts.push(q);
+   if(pts.length===3)break;
+  }
+  if(pts.length>1){
+   for(const q of pts.slice(1))npcRutasOcupadas.push([l,q]);
+   return{pts,camera:l,p:l,yaw:0};
+  }
+ }
+ if(solo){npcRutasOcupadas.push([solo,solo]);return{pts:[solo],camera:solo,p:solo,yaw:0}}
+ return null;
+}
+
+function npcSectorVista(){
+ const w=npcW.get(window.npcSeleccion),p=w?.p||w?.camera;if(!p)return false;
+ if(PM.on)pmSalir();libre();cam.goal={t:[p[0],p[1]+1.25,p[2]],dist:7.5,yaw:(w.yaw||0)+.8,pitch:.30};return true
+}
+window.npcSectorVista=npcSectorVista;
+let npcRutasListas=false,npcPuntoFase=0;
+function npcDibujar(T,ph,night,now,fast){
+ if(!TERR.ready)return;
+ if(!npcRutasListas){pmPrepararCajas();npcRutasOcupadas=npcActoresBarridos();for(const p of NPC_CREW){const w=npcRutaSegura(p);if(w)npcW.set(p.i,w)}npcRutasListas=true}
+ // Los movimientos siguen el reloj: en pausa no hay desplazamiento ni animación de pasos.
+ const fase=playing?(fast?ph:Math.min(ph+.012,npcPuntoFase+Math.max(.00003,(ph-npcPuntoFase)*.32))):ph;
+ npcPuntoFase=Math.abs(npcPuntoFase-ph)>.12?ph:fase;
+ for(const p of NPC_CREW){
+  const w=npcW.get(p.i);if(!w)continue;const esp=npcRutina(T,p,npcPuntoFase),[a]=w.pts,b=w.pts[1+((T.t+p.i)%Math.max(1,w.pts.length-1))]||a;
+  const u=esp.mov,pos=a.map((v,j)=>v+(b[j]-v)*u),d=Math.hypot(eye[0]-pos[0],eye[1]-pos[1],eye[2]-pos[2]);
+  if(a!==b)w.yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+(esp.vuelta?Math.PI:0);
+  w.p=pos;
+  if(d<205){const pose=esp.camina&&a!==b&&playing&&!fast?npcPuntoFase*145*p.ritmo:0;
+   person({vest:npcCol[p.i],hat:p.rol==='sup'?'#f4f9ff':p.rol==='mant'?'#e0e8c6':'#f7c844'},...pos,w.yaw,pose,false);
+  }
+  if(d<125&&p.i===window.npcSeleccion)draw(unit,M.mul(M.T(pos[0],pos[1]+2.45,pos[2]),M.mul(M.RY(now*.0016),M.S(.22,.22,.22))),[.35,1,.84],1.25);
+ }
+ window.npcRenderStats=Object.fromEntries([...npcW].map(([i,w])=>[NPC_CREW[i].id,w.p.slice()]));
+}
+function npcAvisosCamion(T,ph,taller,primero,tM,t2M,tx){
+ const seen=new Set(),out=[];
+ for(const d of T.npc.reg.slice().reverse()){
+  if(d.ph>ph||ph-d.ph>.19||seen.has(d.camion)||!(/Pre-uso|Inspección|supervisión/i.test(d.tarea)))continue;
+  const p=taller.has(d.camion)? (d.camion===primero?(tx<80?tp(tM,[0,12,0],1):null):tp(t2M,[0,12,0],1)):(()=>{const t=tByID(d.camion);return t?[t.p[0],t.p[1]+12,t.p[2]]:null})();
+  if(!p)continue;
+  const q=proj(p);if(!q||q[0]<0||q[0]>W||q[1]<0||q[1]>H)continue;
+  seen.add(d.camion);
+  out.push([`${NPC_CREW[d.id].id}: ${d.accion}`,d.detectado?'ok':d.detectado===false?'warn':'',p]);
+  if(out.length===3)break;
+ }
+ return out
+}
 // ---------- bucle ----------
 let last=performance.now(),acc={f:0,s:0,w:0},flewFire=-1,heldIdx=-1;
 const ease=u=>u*u*(3-2*u);
@@ -2777,7 +3131,7 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  if(stopFire&&am&&ph>=.92&&!shown.has(i)){shown.add(i);setPlay(false);const e=$('evc');e.innerHTML=cardHTML(i,am);e.hidden=false}
  const fast=playing&&eff>=16,pv=fast?.4:ph,night=T.turno==='Noche',ef=Math.max(0,Math.min(1,(ph-.2)/.7));
  // camiones en ruta (los del taller salen de la ruta durante el turno; el del amago se detiene)
- const taller=new Set(T.taller.map(r=>r.camion)),parados=new Set(T.amagos.map(a=>a.camion));
+ const taller=new Set(T.taller.map(r=>r.camion)),retenidos=new Set(T.retenciones.filter(r=>ph>=r.ph).map(r=>r.camion)),parados=new Set([...T.amagos.map(a=>a.camion),...retenidos]);
  const vel=playing?(REALT?8.5:36*fm):0;   // en tiempo real ~30 km/h en plano (el factor del tramo baja a ~15 km/h cargado en subida)
  const activos=TRK.filter(t=>!taller.has(t.id));
  // huellas: un camión no avanza si 10 m más adelante chocaría con otro (cruces, retornos y empalmes);
@@ -2787,13 +3141,13 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  const manda=(t,o)=>t.k!==o.k?t.k<o.k:t.id<o.id;
  // 1) cuánto quiere avanzar cada camión según la distancia al de adelante
  const plan=new Map();
- for(const t of activos){if(parados.has(t.id)&&ph>.1||!vel){plan.set(t,0);continue}const Lk=LOOPS[t.k].L;let gap=1e9;
+ for(const t of activos){if(parados.has(t.id)&&(ph>.1||retenidos.has(t.id))||!vel){plan.set(t,0);continue}const Lk=LOOPS[t.k].L;let gap=1e9;
   for(const o of activos)if(o!==t&&o.k===t.k){const g=((o.u-t.u)%Lk+Lk)%Lk;if(g>0&&g<gap)gap=g}
   // camiones de la otra ruta que van adelante por el mismo carril (rampa y caminos compartidos)
   const hx=Math.cos(t.yaw),hz=-Math.sin(t.yaw);
   for(const o of activos){if(o===t||o.k===t.k)continue;const vx=o.p[0]-t.p[0],vz=o.p[2]-t.p[2],al=vx*hx+vz*hz;if(al<=(t.k?-3:3)||al>60)continue;
    if(Math.abs(vx*hz-vz*hx)>8.5||Math.abs(o.p[1]-t.p[1])>9)continue;if(Math.cos(o.yaw)*hx-Math.sin(o.yaw)*hz<.2&&!(parados.has(o.id)&&ph>.1))continue;if(al<gap)gap=al}
-  gap=Math.min(gap,pmObstaculoRuta(t,hx,hz));   // modo persona: el CAEX autónomo se detiene si detecta a la persona o la camioneta
+  gap=Math.min(gap,pmObstaculoRuta(t,hx,hz));   // modo persona: la simulación detiene el CAEX si hay una persona o camioneta adelante
   const paso=vel*dt*t.sf;plan.set(t,gap-paso>34?paso:gap>34?gap-34:0)}
  // 2) en cruces y retornos cede el paso; si los dos se estorban y ambos pueden moverse, pasa el que manda
  for(const t of activos){const st=plan.get(t);if(!st)continue;
@@ -2840,12 +3194,12 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  dibujarPerfos();dibujarApoyo(TDOZ,REALT,!!(T.amagos.length&&ph>=.15),now);dibujarPM(now,night);
  // camiones en ruta
  const A=new Set(T.flota.afex.map(a=>a[0]));
- for(const t of TRK){if(taller.has(t.id))continue;const sel=t.id===followId,e=sel?pulse*.5:0;pmObs(t.p,t.yaw,8.2,4.9,.1,8);
+ for(const t of TRK){if(taller.has(t.id))continue;const sel=t.id===followId,e=retenidos.has(t.id)?pulse*.7:sel?pulse*.5:0;pmObs(t.p,t.yaw,8.2,4.9,.1,8);
   const[K,C]=caexDe(t.m);for(const s of K)draw(s,t.m,s.zone==='afex'&&A.has(t.id)&&cam.dist<160&&capa.fallas?GREYX:s.col,e);
   if(t.cargado){if(C)for(const s of C)draw(s,t.m,t.k===0?ORE:WASTE);else draw(unit,M.mul(t.m,M.mul(M.T(-2.9,4.6,0),M.S(9.4,1.9,7.2))),t.k===0?ORE:WASTE)}
   else if(C&&t.llenado>.02){const mp=M.mul(t.m,M.mul(M.mul(M.T(0,3.2,0),M.S(1,t.llenado,1)),M.T(0,-3.2,0)));for(const s of C)draw(s,mp,t.k===0?ORE:WASTE)}
   if(night&&cam.dist<1500){const F=FOCOS_CAEX();for(const z of F.z)draw(unit,M.mul(t.m,M.mul(M.T(F.x,F.y,z),M.S(.25,.6,1))),[1,.95,.75],2.5)}}
- if(cam.dist>1100){const s=cam.dist*.0042;for(const t of TRK){if(taller.has(t.id))continue;const pa=parados.has(t.id)&&ph>.1;
+ if(cam.dist>1100){const s=cam.dist*.0042;for(const t of TRK){if(taller.has(t.id))continue;const pa=parados.has(t.id)&&(ph>.1||retenidos.has(t.id));
   draw(unit,M.mul(M.T(t.p[0],t.p[1]+s*1.4+5,t.p[2]),M.mul(M.RY(.785),M.S(s,s,s))),pa?[1,.3,.12]:t.cargado?[1,.76,.18]:[.96,.95,.9],pa?1.2+pulse*2:.9)}}
  // camión del taller: entra en reversa, se atiende y sale; el segundo espera en la explanada
  const r0=T.taller[0],tx=pv<.12?60*(1-ease(pv/.12)):pv<.76?0:130*Math.min(1,((pv-.76)/.22)**2),parked=tx===0;
@@ -2862,6 +3216,8 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
   const yaw=q.yaw==null?a.face:q.yaw,wp=OFFS(q.x,q.y,q.z);person(a,wp[0],wp[1],wp[2],yaw,q.mv&&!fast?now/1000*8*paso:0,false);
   const lv=T.niveles[a.rol];if(cerca&&capa.barras&&!fast&&(lv.e||lv.s)){const r=place(el,[wp[0],wp[1]+3.3,wp[2]],true);if(r){const sp=el.querySelectorAll('span');sp[0].style.width=lv.e+'%';sp[1].style.width=lv.s+'%';el.title=`${a.name}: estrés ${lv.e}, sueño ${lv.s}`}}else el.hidden=true;
   if(!fast&&cerca&&capa.globos){const b=a.bub(T,pv);if(b)bubs.push([b[0],b[1],[wp[0],wp[1]+4.4,wp[2]]])}});
+ npcDibujar(T,ph,night,now,fast);
+ if(!fast&&capa.globos)bubs.unshift(...npcAvisosCamion(T,ph,taller,r0.camion,tM,t2M,tx));
  const wd=OFFS(WELD[0],0,WELD[1]);person({vest:'#7a8288',hat:'#2a2d30'},wd[0],wd[1],wd[2],Math.PI,0,true);
  if(!fast&&cerca&&capa.globos){const hz=T.hazards.find(h=>h.control==='PC04');if(hz&&ph>.3&&ph<.55)bubs.push([`Hazard: ${hz.titulo}`,'',[wd[0],wd[1]+2.9,wd[2]]])}
  dibujarPMvidrios();
@@ -2873,7 +3229,7 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
   const txt=ef<.12?[`Fuga en ${art(am.fuga)}: se enciende`,'bad']:am.supresor_ok?(ef<.3?['Se activa el supresor','']:ef<.6?['El supresor apaga el amago','ok']:null):(ef<.38?[am.supresor==='operativo'?'El supresor no se activa':`Supresor ${am.supresor}: no funciona`,'bad']:am.resultado.startsWith('S10')?['S10: operador atrapado en la cabina','bad']:null);
   if(txt&&ph<.97&&capa.globos)bubs.push([txt[0],txt[1],tp(amT.m,[3,12,0],1)]);
   // el operador escapa: con el CAEX nuevo sale de la cabina y baja por la escalera de escape (MC02), en la esquina delantera izquierda
-  if(!am.supresor_ok&&!am.resultado.startsWith('S10')&&ef>.38){const q=kf(CAEX_D?[[.38,4.9,-3.0,4.55],[.42,6.4,-4.3,4.55],[.47,6.4,-4.85,.2],[.7,9.5,-20,0]]:[[.38,5.2,-2.8,4.15],[.44,7.6,2.9,4.15],[.5,9.6,2.9,0],[.7,11,18,0]],ef),wp=tp(amT.m,[q.x,q.y,q.z],1),nx=tp(amT.m,[q.x+.01,q.y,q.z+.5],1);
+  if(!am.autonomo&&!am.supresor_ok&&!am.resultado.startsWith('S10')&&ef>.38){const q=kf(CAEX_D?[[.38,4.9,-3.0,4.55],[.42,6.4,-4.3,4.55],[.47,6.4,-4.85,.2],[.7,9.5,-20,0]]:[[.38,5.2,-2.8,4.15],[.44,7.6,2.9,4.15],[.5,9.6,2.9,0],[.7,11,18,0]],ef),wp=tp(amT.m,[q.x,q.y,q.z],1),nx=tp(amT.m,[q.x+.01,q.y,q.z+.5],1);
    person({vest:'#f08a18',hat:'#f2b705'},wp[0],wp[1],wp[2],Math.atan2(nx[0]-wp[0],nx[2]-wp[2]),q.mv?now/1000*10:0,false);if(ef<.8&&capa.globos)bubs.push(['El operador escapa','ok',[wp[0],wp[1]+3,wp[2]]])}}
  if(CAEX_D){if(showF)fuegoCAEX(amT.m,fl,sm,wh,ef,!am.supresor_ok,dt,now,playing&&!fast);else apagarFuego()}
  else{
@@ -2893,13 +3249,13 @@ function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
  const F=new Set(T.flota.fuga.map(a=>a[0]));
  TRK.forEach((t,k)=>{const el=mkEls[k],enT=taller.has(t.id),pos=enT?(t.id===r0.camion?tp(tM,[0,9,0],1):tp(t2M,[0,9,0],1)):[t.p[0],t.p[1]+9,t.p[2]];
   t.scr=(!enT||t.id!==r0.camion||tx<80)?proj(pos):null;
-  const s=capa.fallas&&A.has(t.id),f=capa.fallas&&F.has(t.id),sel=t.id===followId,ids=capa.ids||sel;
-  if(!(s||f||ids)||(enT&&t.id===r0.camion&&tx>=80)){el.hidden=true;return}
-  const h=(ids?`<b class="${sel?'sel':'id'}">${t.id.slice(2)}</b>`:'')+(s?'<b class="s">S</b>':'')+(f?'<b class="f">F</b>':'');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}place(el,pos,true)});
+  const s=capa.fallas&&A.has(t.id),f=capa.fallas&&F.has(t.id),sel=t.id===followId,ids=capa.ids||sel,ret=retenidos.has(t.id);
+  if(!(s||f||ids||ret)||(enT&&t.id===r0.camion&&tx>=80)){el.hidden=true;return}
+  const h=(ids?`<b class="${sel?'sel':'id'}">${t.id.slice(2)}</b>`:'')+(s?'<b class="s">S</b>':'')+(f?'<b class="f">F</b>':'')+(ret?'<b class="s">RET</b>':'');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}place(el,pos,true)});
  const placed=[];bubEls.forEach((el,k)=>{const b=bubs[k],q=b&&proj(b[2]);if(!q||q[0]<-50||q[0]>W+50||q[1]<0||q[1]>H+50){el.hidden=true;return}setTxt(el,b[0],b[1]);let y=q[1];for(let r=0;r<4;r++)for(const o of placed)if(Math.abs(o[0]-q[0])<190&&Math.abs(o[1]-y)<30)y=o[1]-32;placed.push([q[0],y]);el.hidden=false;el.style.left=q[0]+'px';el.style.top=y+'px'});
  const vn=PM.on?(PM.pie?'Modo persona · a pie':'Modo persona · camioneta C-07'):followId?`Siguiendo el ${followId}`:(VIEWS.find(v=>v.id===vista)||{t:'Vista libre'}).t;
  const hora=REALT?(()=>{const s=((T.turno==='Noche'?20:8)*3600+ph*43200)%86400;return ' · '+[s/3600,s/60%60,s%60].map(v=>String(Math.floor(v)).padStart(2,'0')).join(':')})():'';
- const hud=`<b>${vn}</b><br>Semana ${T.semana} · ${dow(T.fecha)} ${fdate(T.fecha)} · turno ${T.turno.toLowerCase()}${hora}<br>${30-T.taller.length} camiones en ruta · ${T.taller.length} en el taller`;
+ const hud=`<b>${vn}</b><br>Semana ${T.semana} · ${dow(T.fecha)} ${fdate(T.fecha)} · turno ${T.turno.toLowerCase()}${hora}<br>${30-T.taller.length-retenidos.size} en ruta · ${retenidos.size} retenidos · ${T.taller.length} en taller`;
  if($('hudTL').dataset.h!==hud){$('hudTL').innerHTML=hud;$('hudTL').dataset.h=hud}
  if(followId&&((now|0)%500<20))tarjeta();
  requestAnimationFrame(frame)}
@@ -2970,7 +3326,143 @@ addEventListener('keyup',e=>teclas.delete(e.key.toLowerCase()));addEventListener
 $('evc').addEventListener('click',e=>{if(e.target.id==='bGo'&&camPrev){followId=camPrev.followId;vista=camPrev.vista;cam.goal=camPrev.followId?null:camPrev.goal;camPrev=null;if(!followId)$('tcard').hidden=true;mark()}});
 requestAnimationFrame(frame);
 }
+const npcPanel=$('npcPanel'),npcSel=$('npcSel'),npcFicha=$('npcFicha'),npcEventos=$('npcEventos');
+
+npcSel.innerHTML=NPC_CREW.map(p=>`<option value="${p.i}">${p.id} · ${p.nombre} · ${p.zona}</option>`).join('');
+function npcSeleccionar(id){
+ const k=Number(id);if(!Number.isInteger(k)||!NPC_CREW[k])return;
+ window.npcSeleccion=k;npcSel.value=String(k);slCampos();npcTurno();
+}
+const npcPausa=x=>Math.round(x),npcRoleTasks={
+ op:['Ronda inicial','Puesto operativo','Verificación del área','Relevo y registro'],
+ mant:['Recibe planificación','Revisión en terreno','Atiende orden de trabajo','Entrega de turno'],
+ sup:['Coordina prioridades','Verificación de controles','Revisa cumplimiento','Cierra reportes']
+};
+const npcPuestos=['Monitorea la flota de CAEX','Inspecciona desde zona habilitada','Revisa el sector de chancado','Verifica el proceso de molienda','Observa carguío desde zona segregada','Revisa condiciones del botadero','Diagnostica en bahía','Revisa el sistema de supresión','Prepara orden de taller','Revisa bombas de planta','Verifica controles críticos','Revisa brecha y programación','Organiza el apoyo del turno','Inspecciona desde la plataforma','Coordina disponibilidad de equipos','Prepara el relevo','Revisa la zona de perforación','Hace ronda en el patio de taller','Revisa el área del alimentador','Verifica servicios de planta'];
+function npcRutina(T,p,ph){
+ const N=T.npc, e=npcEstado(p,N.L[p.rol],N.presion,N.noche,T.t,ph,N.pendientes+N.cargaExtra,N.conf);
+ const f=npcBound(ph-p.fase,0,1),gr=p.rol==='mant'&&T.taller.some(r=>r.persona===p.id);
+ const urg=gr||e.pres>=65, ini=urg?.09:.14, fin=ini+(.14/p.ritmo),ret=urg?.79:.67;
+ const listo=f>=fin&&f<ret, ida=f>=ini&&f<fin,vuelta=f>=ret&&f<ret+.14;
+ const mov=ida?(f-ini)/(fin-ini):listo?1:vuelta?1-(f-ret)/.14:0;
+ const historia=N.reg.find(x=>x.id===p.i&&Math.abs(x.ph-ph)<.10);
+ const tarea=historia?historia.tarea:p.i===0&&urg?'Coordina retenciones y prioridades':gr&&listo?'Atiende CAEX asignado':(f>=ini&&f<ret?npcPuestos[p.i]:npcRoleTasks[p.rol][f<ini?0:3]);
+ return{mov,camina:ida||vuelta,vuelta,tarea,e,historia};
+}
+function npcTurno(){
+ if(!TS.length)return;const i=Math.min(TS.length-1,Math.floor(cur)),T=TS[i],ph=cur-Math.floor(cur),N=T.npc,p=NPC_CREW[window.npcSeleccion],a=npcRutina(T,p,ph),e=a.e,red=npcPausa;
+ const contexto=`Demanda ${N.meta} · disponibilidad ${N.capacidad} de ${SIM.flota.length} CAEX`;
+ $('npcContext').textContent=`Presión de faena: ${N.presion}/100 · ${contexto}. Brecha ${N.brecha}% · ${N.pendientes} en espera de taller${N.cargaExtra?` + ${N.cargaExtra} órdenes extra`:''}. Indicadores simulados de capacidad, no producción medida.`;
+ const bar=(nom,v)=>`<div class="npcrow"><span>${nom}</span><meter min="0" max="100" value="${red(v)}">${red(v)}</meter><b>${red(v)}</b></div>`;
+ const ficha=`<p><strong>${p.id} · ${esc(p.nombre)}</strong><br>${esc(p.zona)} · ${a.tarea}</p><p class="small">${p.anios} años de experiencia · ${p.cargo} en el cargo · ${e.descanso} h de descanso · ${p.curso}</p>`+
+ bar('Fatiga',e.fatiga)+bar('Carga mental',e.demanda)+bar('Familiaridad',e.fam)+bar('Presión',e.pres)+bar('Atención',e.atencion);
+ if(npcFicha.dataset.render!==ficha){npcFicha.innerHTML=ficha;npcFicha.dataset.render=ficha}
+ const visible=N.reg.filter(d=>d.ph<=ph+.001),lista=(NPC_DEMO?visible:visible.filter(d=>d.id===p.i)).slice(-8).reverse();
+ const ev=lista.length?lista.map(d=>`<li><b>${NPC_CREW[d.id].id} · ${d.camion} · ${d.cc}</b><br>${d.accion} <small>· ${d.registro}</small></li>`).join(''):'<li>Sin decisiones visibles para esta selección hasta ahora.</li>';
+ if(npcEventos.dataset.render!==ev){npcEventos.innerHTML=ev;npcEventos.dataset.render=ev}
+ $('npcModo').textContent=NPC_DEMO?'Demostración controlada':'Turno abierto';
+ $('npcPaso').disabled=!NPC_DEMO;
+ $('npcPaso').textContent=NPC_DEMO&&i===0&&ph<.26?'Ver inspección':NPC_DEMO&&i===0&&NPC_DEMO==='detecta'?'Ver mantención del siguiente turno':'Repetir inspección';
+ if($('slLab').open)slActualizar();
+}
+function npcDemo(modo){
+ NPC_DEMO=modo;nuevaCorrida(710);cur=.055;lastIdx=-1;
+ const d=TS[0].npc.reg.find(x=>/^(Inspección|Pre-uso)/.test(x.tarea));if(d)npcSeleccionar(d.id);
+ window.npcSectorVista?.();npcTurno();
+}
+npcSel.addEventListener('change',()=>npcSeleccionar(npcSel.value));
+$('npcCam').addEventListener('click',()=>{if(!window.npcSectorVista?.())$('npcInfo').textContent='No hay un punto de cámara disponible en esta zona.';else $('npcInfo').textContent=''});
+$('npcDetecta').addEventListener('click',()=>npcDemo('detecta'));
+$('npcOmite').addEventListener('click',()=>npcDemo('omite'));
+$('npcPaso').addEventListener('click',()=>{
+ if(!NPC_DEMO)return;setPlay(false);
+ if(Math.floor(cur)===0&&cur<.26){cur=.31;lastIdx=-1}
+ else if(Math.floor(cur)===0&&NPC_DEMO==='detecta'){if(TS.length<2)generar();cur=1.50;lastIdx=-1;npcSeleccionar(6);window.npcSectorVista?.()}
+ else {npcDemo(NPC_DEMO);return}
+ npcTurno();
+});
+$('npcCsv').addEventListener('click',()=>{
+ const cab=['Fecha','Turno','Trabajador','Equipo','Tarea','Control','Resultado','Registro','Presión del NPC (0-100)','Atención del NPC (0-100)'];
+ const rows=[cab];for(const T of TS.slice(0,Math.floor(cur)+1))for(const d of T.npc.reg)if(T.t<Math.floor(cur)||d.ph<=cur-Math.floor(cur))rows.push([T.fecha,T.turno,NPC_CREW[d.id].id,d.camion,d.tarea,d.cc,d.accion,d.registro,d.pres==null?'':Math.round(d.pres),d.atencion==null?'':Math.round(d.atencion)]);
+ const quote=v=>'"'+String(v).replaceAll('"','""')+'"';
+ const u=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=u;a.download='trazabilidad-npc-S10-simulada.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),500);
+});
+const slProf=[
+ ['descanso','Descanso previo',0,12,.5,p=>p.descanso,'h','#7aaaff'],
+ ['fam','Familiaridad',0,100,1,p=>Math.round(p.fam),'','#72cba6'],
+ ['fat','Ajuste de fatiga',-35,35,1,()=>0,'','#90a2ff'],
+ ['mental','Carga mental extra',-35,35,1,()=>0,'','#a0b7f5'],
+ ['pres','Presión individual',-35,35,1,()=>0,'','#f3b56e']
+];
+const slGlobal=[
+ ['meta','Meta de producción',75,145,1,()=>100,'%','#f3b56e'],
+ ['cola','Órdenes extra de taller',0,8,1,()=>0,'','#eca66f']
+];
+const slControls=$('slControls'),slCompare=$('slCompare');
+let NPC_DRAFT=npcConfigCopia(),slSeed=1;
+function slEsCurr(){return JSON.stringify(NPC_DRAFT)===JSON.stringify(NPC_APLICADO)}
+function slCampos(){
+ const p=NPC_CREW[window.npcSeleccion],o=NPC_DRAFT.personas[p.id]||{};
+ const fila=(f,v,amb)=>{const[k,n,a,b,paso,,s,col]=f;return `<div class="sl-row" style="--sl-accent:${col}"><label for="sl-${k}">${n}</label><input type="range" id="sl-${k}" data-key="${k}" data-amb="${amb}" min="${a}" max="${b}" step="${paso}" value="${v}"><output for="sl-${k}" id="sl-out-${k}">${slValor(k,v,s)}</output></div>`};
+ slControls.innerHTML=`<fieldset><legend>Perfil de <b>${p.id}</b></legend>${slProf.map(f=>fila(f,o[f[0]]??f[5](p),'perfil')).join('')}</fieldset>
+ <fieldset><legend>Contexto de faena</legend><label class="sl-check"><input type="checkbox" id="slMetaManual" ${NPC_DRAFT.meta!=null?'checked':''}> Fijar meta manualmente</label>${slGlobal.map(f=>fila(f,NPC_DRAFT[f[0]]??f[5](),'global')).join('')}</fieldset>`;
+ slHabilitar();slActualizar();
+}
+function slValor(k,v,s){return `${['fat','mental','pres'].includes(k)&&v>0?'+':''}${String(v).replace('.',',')}${s==='%'?'%':s?' '+s:''}`;}
+function slHabilitar(){
+ const manual=$('slMetaManual').checked,el=$('sl-meta');el.disabled=!manual;el.parentElement.classList.toggle('sl-off',!manual);
+ $('sl-out-meta').textContent=manual?slValor('meta',+el.value,'%'):'Auto';
+}
+function slMuestra(N,id,ph){
+ const F=efectos(N.L),d=N.noche?1/P.fatiga_noche:1,s=npcFactor(N,id,ph);
+ const m=(n,v)=>[n,Math.round(100*v)+'%'],rows=[];
+ if(NPC_PREUSO.includes(id))rows.push(m('Pre-uso: detecta fuga',npcPPreuso(P.p_det_fuga,d,F,s)),m('Pre-uso: detecta falla AFEX',npcPPreuso(P.p_det_afex,d,F,s)));
+ if(id===NPC_MEC_FUGA)rows.push(m('Taller: detecta fuga',npcPTaller(d,F,s)));
+ if(id===NPC_MEC_AFEX)rows.push(m('Taller: detecta falla AFEX',npcPTaller(d,F,s)));
+ if(NPC_SUP.includes(id))rows.push(m('OVCC: detecta condición',npcPOvcc(F,s)),m('OVCC: probabilidad de envío',npcProb(.85*s.rep)));
+ return{s,rows};
+}
+function slActualizar(){
+ if(!TS.length)return;const i=Math.floor(cur),T=TS[i],id=window.npcSeleccion,ph=cur-i;
+ if(!T)return;
+ const ent=T.npc,curCfg=ent.conf,reciente=ent.reciente||false;
+ const L=niveles(BASE,ent.noche,reciente);
+ const ilustrativo=ent.hechos.demo?{...ent.hechos,demo:false}:ent.hechos;const A=npcEscenario(ent.hechos,ent.L,curCfg),B=npcEscenario(ilustrativo,L,NPC_DRAFT);
+ const aa=slMuestra(A,id,ph),bb=slMuestra(B,id,ph),red=Math.round;
+ const filas=[['Presión de faena',A.presion,B.presion],['Presión individual',red(aa.s.e.pres),red(bb.s.e.pres)],['Fatiga',red(aa.s.e.fatiga),red(bb.s.e.fatiga)],['Carga mental',red(aa.s.e.demanda),red(bb.s.e.demanda)],['Familiaridad',red(aa.s.e.fam),red(bb.s.e.fam)],['Atención disponible',red(aa.s.e.atencion),red(bb.s.e.atencion)],...(aa.rows.length?aa.rows.map(([nom,v],i)=>[nom,v,bb.rows[i][1]]):[['Inspección asignada','No','No']])];
+ const h=`<table><caption>Comparación con el turno actual</caption><thead><tr><th scope="col">Indicador</th><th scope="col">Actual</th><th scope="col">Con ajustes</th></tr></thead><tbody>${filas.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td></tr>`).join('')}</tbody></table><p class="small sl-compact">Compara el mismo momento y las tareas asignadas a este perfil. La detección supone una falla presente. Los casos guiados A y B fijan su propio resultado.</p>`;
+ if(slCompare.dataset.render!==h){slCompare.innerHTML=h;slCompare.dataset.render=h}
+}
+slControls.addEventListener('input',ev=>{
+ const el=ev.target,k=el.dataset.key;
+ if(el.id==='slMetaManual'){NPC_DRAFT.meta=el.checked?+$('sl-meta').value:null;slHabilitar()}
+ else if(k){const v=+el.value,f=[...slProf,...slGlobal].find(x=>x[0]===k),p=NPC_CREW[window.npcSeleccion];
+  if(el.dataset.amb==='perfil'){
+   const q=NPC_DRAFT.personas[p.id]||(NPC_DRAFT.personas[p.id]={});
+   if(v===f[5](p))delete q[k];else q[k]=v;
+   if(!Object.keys(q).length)delete NPC_DRAFT.personas[p.id];
+  }else NPC_DRAFT[k]=v;
+  $('sl-out-'+k).textContent=slValor(k,v,f[6]);
+ }
+ $('slStatus').textContent=slEsCurr()?'Valores originales o aplicados.':'Cambios en vista previa. Aplícalos para usarlos en la corrida.';
+ slActualizar();
+});
+$('slResetProfile').addEventListener('click',()=>{delete NPC_DRAFT.personas[NPC_CREW[window.npcSeleccion].id];slCampos();$('slStatus').textContent='Perfil restablecido en la vista previa.'});
+$('slResetAll').addEventListener('click',()=>{NPC_DRAFT=npcConfigCopia();slCampos();$('slStatus').textContent='Ajustes de persona y faena restablecidos en la vista previa.'});
+$('slApply').addEventListener('click',()=>{
+ const sem=NPC_DEMO?slSeed:seedRun, estabas=window.npcSeleccion;
+ NPC_APLICADO=npcConfigCopia(NPC_DRAFT);NPC_DEMO=null;nuevaCorrida(sem);npcSeleccionar(estabas);if($('roles'))programarMC();
+ $('slStatus').textContent='Ajustes aplicados. Turno abierto reiniciado con la misma semilla.';
+});
+$('roles').addEventListener('input',slActualizar);
+$('presets').addEventListener('click',slActualizar);
+npcSeleccionar(1);
+
+setInterval(npcTurno,220);
+
 // ---------- inicio ----------
+$('slLab').open=!matchMedia('(max-width: 759px)').matches;
 buildRoles();nuevaCorrida(1);casos();
 
 </script>
