@@ -1238,7 +1238,7 @@ let frameLoop=null;
 if(!gl){view.insertAdjacentHTML('beforeend','<p class="err">Este navegador no muestra WebGL. Prueba en un navegador actualizado con WebGL. Los paneles y la simulación funcionan igual.</p>');
  $('bPersona').disabled=true;$('npcCam').disabled=true;$('destino').disabled=true;
  $('npcInfo').textContent='Vista 3D desactivada: WebGL no está disponible. Los datos siguen funcionando.';
- let t0=performance.now();const tick=now=>{const dt=Math.max(0,(now-t0)/1000);t0=now;
+ let t0=performance.now();const tick=now=>{const dt=Math.min(Math.max(0,(now-t0)/1000),1);t0=now;
   avanzarReloj(dt,speed);
   const i=Math.floor(cur);if(i!==lastIdx){lastIdx=i;panels(i);nowLevels(TS[i]);if(semanas().length!==stripWeeks)buildStrip()}
   requestAnimationFrame(tick)};requestAnimationFrame(tick)}
@@ -3176,7 +3176,7 @@ function npcDibujar(T,ph,night,now,fast){
   const w=npcW.get(p.i);if(!w)continue;const esp=npcRutina(T,p,npcPuntoFase),[a]=w.pts,b=w.pts[1+((T.t+p.i)%Math.max(1,w.pts.length-1))]||a;
   const u=esp.mov,pos=a.map((v,j)=>v+(b[j]-v)*u),d=Math.hypot(eye[0]-pos[0],eye[1]-pos[1],eye[2]-pos[2]);
   if(a!==b)w.yaw=Math.atan2(b[0]-a[0],b[2]-a[2])+(esp.vuelta?Math.PI:0);
-  w.p=pos;
+  w.p=pos;pmObsCirc(pos,.35,1.8);
   if(d<205){const pose=esp.camina&&a!==b&&playing&&!fast?npcPuntoFase*145*p.ritmo:0;
    person({vest:npcCol[p.i],hat:p.rol==='sup'?'#f4f9ff':p.rol==='mant'?'#e0e8c6':'#f7c844'},...pos,w.yaw,pose,false);
   }
@@ -3262,7 +3262,7 @@ function avanzarAljibes(activos,dt,vel){
  }
 }
 
-function frame(now){const elapsed=Math.max(0,(now-last)/1000),dt=Math.min(elapsed,.05);last=now;
+function frame(now){const elapsed=Math.min(Math.max(0,(now-last)/1000),1),dt=Math.min(elapsed,.05);last=now; // tope de 1 s: si la pestaña estuvo oculta, la simulación no salta hacia adelante
  let i=Math.floor(cur);const T0=TS[i];
  const slow=stopFire&&T0&&T0.amagos.length,eff=slow?Math.min(1,speed):speed,REALT=speed<1,fm=REALT?1:Math.min(eff,2);
  avanzarReloj(elapsed,eff);
@@ -3360,7 +3360,7 @@ function frame(now){const elapsed=Math.max(0,(now-last)/1000),dt=Math.min(elapse
  const bubs=[],cerca=cam.dist<160&&Math.hypot(cam.t[0]-WS[0],cam.t[2]-WS[2])<120;
  actors.forEach((a,k)=>{const el=pbEls[k];if(a.hide&&a.hide(pv)){el.hidden=true;return}const q=kf(a.keys(T),pv),C=T.conducta||{};
   const paso=a.rol==='mant'?(C.mantApurado?1.6:C.mantCansado?.65:1):a.rol==='op'?(C.opMedias?.65:1):1;
-  const yaw=q.yaw==null?a.face:q.yaw,wp=OFFS(q.x,q.y,q.z);person(a,wp[0],wp[1],wp[2],yaw,q.mv&&!fast?now/1000*8*paso:0,false);
+  const yaw=q.yaw==null?a.face:q.yaw,wp=OFFS(q.x,q.y,q.z);person(a,wp[0],wp[1],wp[2],yaw,q.mv&&!fast?now/1000*8*paso:0,false);pmObsCirc(wp,.35,1.8);
   const lv=T.niveles[a.rol];if(cerca&&capa.barras&&!fast&&(lv.e||lv.s)){const r=place(el,[wp[0],wp[1]+3.3,wp[2]],true);if(r){const sp=el.querySelectorAll('span');sp[0].style.width=lv.e+'%';sp[1].style.width=lv.s+'%';el.title=`${a.name}: estrés ${lv.e}, sueño ${lv.s}`}}else el.hidden=true;
   if(!fast&&cerca&&capa.globos){const b=a.bub(T,pv);if(b)bubs.push([b[0],b[1],[wp[0],wp[1]+4.4,wp[2]]])}});
  npcDibujar(T,ph,night,now,fast);
